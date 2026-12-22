@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planif de la ferme</title>
-<meta name="claude:search" content="Planning de culture d'une ferme florale. On y règle les zones, les bandes et les cultures, on indique ce qui se sème en mottes, en direct ou en barquettes, on place des mètres de culture sur chaque bande pour trois successions par an, et la page calcule les plants et la liste des semis à faire avec un taux de marge. Plan coloré des bandes, utilisable sur ordinateur et téléphone.">
+<meta name="claude:search" content="Planning de culture d'une ferme florale. On y règle les zones, les bandes et les cultures, on indique ce qui se sème en mottes, en direct ou en barquettes, on place des mètres de culture sur chaque bande pour deux successions par an, et la page calcule les plants et la liste des semis à faire avec un taux de marge. Vue d'ensemble colorée de la ferme, à ouvrir zone par zone, utilisable sur ordinateur et téléphone.">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
@@ -41,7 +41,17 @@ nav button[aria-current=page]{color:var(--accent);border-color:var(--accent)}
 #status{background:var(--soil);color:var(--soilink);padding:10px 16px;text-align:center}
 .zone{margin-bottom:36px}
 .zone header{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
-.beds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:20px 32px}
+.beds{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.map{display:grid;gap:16px}
+.mrow{display:flex;justify-content:space-between;gap:var(--g)}
+.mcol{flex:0 0 calc((100% - var(--n)*var(--g))*var(--w));display:grid;gap:12px;align-content:start}
+.mz{display:block;width:100%;border:0;background:none;padding:0;text-align:left;border-radius:8px}
+.mz:hover strong,.mz:focus-visible strong{text-decoration:underline}
+.mz strong{display:block;font-size:15px;line-height:1.15;margin-bottom:4px;color:var(--accent)}
+.mb{display:block;margin-bottom:3px;background:var(--soil);border-radius:3px;overflow:hidden}
+.ms{display:flex;height:var(--h)}
+.ms i{font:600 11px/var(--h) 'DM Sans',sans-serif;color:#26251f;padding-left:4px;white-space:nowrap;overflow:hidden;border-right:1px solid var(--bg)}
+.ms i.dim{opacity:.15}
 .bed{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px}
 .bed b{display:block;font-size:17px}
 .over{color:var(--bad);font-weight:600}
@@ -86,6 +96,7 @@ dialog form{display:grid;gap:14px}
 #toast button{border:0;background:none;font-weight:600;text-decoration:underline;min-height:32px}
 [hidden]{display:none!important}
 @media(max-width:600px){
+  .mz strong{font-size:13px}.ms i{font-size:0;padding:0}
   .bed{grid-template-columns:minmax(0,1fr)}.bed>div:first-child{display:flex;gap:8px;align-items:baseline}
   .soil{height:44px}.bar label{flex:1 1 40%}
   .crop{display:flex;flex-wrap:wrap}.crop>input{flex:0 0 44px}.crop>:nth-child(2){flex:1 1 calc(100% - 54px)}.crop>:nth-child(n+3):not(button){flex:1 1 calc(50% - 5px)}
@@ -100,7 +111,7 @@ dialog form{display:grid;gap:14px}
 <main>
 <section id="v-plan">
   <div class="bar" id="planbar" style="margin-top:16px">
-    <label>Zone<select id="fz"></select></label>
+    <button class="btn" id="back">← Vue d’ensemble</button><label>Zone<select id="fz"></select></label>
     <label>Repérer une culture<input id="fc" list="cropnames" autocomplete="off" placeholder="Toutes"></label>
   </div>
   <div id="plan"></div>
@@ -139,7 +150,7 @@ dialog form{display:grid;gap:14px}
   <div class="two"><label class="f">Longueur (m)<input id="pm" inputmode="decimal" autocomplete="off"></label>
     <label class="f">Écartement (cm)<input id="pe" inputmode="decimal" list="ecarts" autocomplete="off"></label></div>
   <button type="button" class="btn" id="rest"></button>
-  <div class="two"><label class="f">Succession<select id="ps"><option value="1">1re</option><option value="2">2e</option><option value="3">3e</option></select></label>
+  <div class="two"><label class="f">Succession<select id="ps"><option value="1">1re</option><option value="2">2e</option><option value="3" id="ps3">3e</option></select></label>
     <label class="f">Lignes<input id="pr" inputmode="numeric" autocomplete="off"></label></div>
   <label class="f">Date de plantation (facultatif)<input id="pd" type="date"></label>
   <p id="sum" aria-live="polite"></p><p class="note" id="info"></p><p id="err" role="alert"></p>
@@ -161,7 +172,7 @@ const S={zones:{},beds:{},crops:{},plantings:{},settings:{}}, live=new Set();
 // {del:true} y cache un élément importé puis supprimé.
 const raw={}; let base={};
 function merge(k){S[k]=Object.fromEntries(Object.entries({...base[k],...raw[k]}).filter(([,d])=>!d.del).map(([i,d])=>[i,{...d,id:i}]))}
-let db=null, now=new Date(), tab=TABS[LS.get('tab')]?LS.get('tab'):'plan', succ=Number(LS.get('succ')??1), cur=null, seenYears='';
+let db=null, now=new Date(), tab=TABS[LS.get('tab')]?LS.get('tab'):'plan', succ=Number(LS.get('succ')??1)%3, cur=null, seenYears='';
 // Dès septembre, on prépare la saison suivante
 let year=Number(LS.get('year'))||now.getFullYear()+(now.getMonth()>=8?1:0);
 
@@ -226,20 +237,37 @@ function draw(){
   ({plan:drawPlan,semis:drawSemis,cultures:drawCrops,ferme:drawFerme})[tab]();
 }
 function drawPlan(){
-  const zs=zonesS(), keep=$('fz').value||LS.get('zone')||'';
-  $('planbar').hidden=!zs.length;
-  $('fz').innerHTML='<option value="">Toutes</option>'+zs.map(z=>`<option value="${esc(z.id)}">${esc(z.name)}</option>`).join('');
-  $('fz').value=S.zones[keep]?keep:'';
+  const zs=zonesS(), h=location.hash.slice(1), zoom=h.startsWith('zone-')&&S.zones[h.slice(5)]?h.slice(5):'';
+  $('planbar').hidden=!zs.length; $('back').hidden=!zoom;
+  $('fz').innerHTML='<option value="">Toute la ferme</option>'+zs.map(z=>`<option value="${esc(z.id)}">${esc(z.name)}</option>`).join('');
+  $('fz').value=zoom;
   if(!zs.length){$('plan').innerHTML=live.size===6?`<div class="panel" style="margin-top:16px"><h2>Commence par tes zones</h2><p style="margin-bottom:14px">Donne un nom à chaque zone, puis le nombre, la longueur et la largeur de ses bandes. Le plan se dessine tout seul.</p><button class="btn go" data-tab="ferme">Créer ma première zone</button></div>`:'';return}
-  const q=$('fc').value.trim().toLowerCase(), max=Math.max(1,...list('beds').map(b=>b.length));
-  $('plan').innerHTML=zs.filter(z=>!$('fz').value||z.id===$('fz').value).map(z=>{
+  const q=$('fc').value.trim().toLowerCase();
+  if(!zoom)return drawMap(zs,q);
+  const max=Math.max(1,...bedsOf(zoom).map(b=>b.length));
+  $('plan').innerHTML=zs.filter(z=>z.id===zoom).map(z=>{
     const bs=bedsOf(z.id);
     return `<div class="zone"><header><h2>${esc(z.name)}</h2><span class="note">${bs.length} bande${bs.length>1?'s':''}, ${fmt(bs.reduce((t,b)=>t+b.length,0),1)} m</span></header><div class="beds">${bs.map(b=>{
       let over=false;
-      const lines=[1,2,3].map(s=>{
+      const lines=succOf(b.id).map(s=>{
         const l=onLine(b.id,s), u=round(used(l)), free=round(b.length-u), ref=Math.max(b.length,u); if(free<0)over=true;
         return `<div class="succ"><i>${ORD[s]}</i><div class="track"><div class="soil" style="width:${Math.max(30,b.length/max*100)}%">${l.map(p=>{const c=S.crops[p.crop];return `<button class="seg ${q&&!c?.name.toLowerCase().includes(q)?'dim':''}" data-p="${esc(p.id)}" style="width:${p.m/ref*100}%;background:${esc(c?.color||'#ccc')}" title="${esc(c?.name)}, ${fmt(p.m,2)} m, ${fmt(plants(p))} plants">${esc(c?.name||'?')} ${fmt(p.m,2)} m</button>`}).join('')}${free>0?`<button class="free" data-b="${esc(b.id)}" data-s="${s}" aria-label="Ajouter une culture, bande ${esc(b.num)}, ${ORD[s]} succession, ${fmt(free,2)} m libres">${l.length?'+':`+ ${fmt(free,2)} m`}</button>`:''}</div></div></div>`}).join('');
       return `<div class="bed"><div><b>N° ${esc(b.num)}</b><span class="note">${fmt(b.length,2)} × ${fmt(b.width/100,2)} m</span>${over?'<span class="over"> Trop plein</span>':''}</div><div>${lines}</div></div>`}).join('')||'<p class="note">Aucune bande dans cette zone.</p>'}</div></div>`}).join('');
+}
+// Une 3e ligne n'apparaît que si une ancienne culture s'y trouve encore
+const succOf=b=>onLine(b,3).length?[1,2,3]:[1,2];
+// Toute la ferme à l'échelle : des rangées de colonnes de zones, placées comme sur la feuille
+function drawMap(zs,q){
+  const rows={};
+  for(const z of zs){const r=z.row||99,c=z.col||z.o||1;((rows[r]??={})[c]??=[]).push(z)}
+  const len=c=>Math.max(8,...c.flatMap(z=>bedsOf(z.id).map(b=>b.length)));
+  const R=Object.keys(rows).map(Number).sort((a,b)=>a-b).map(r=>Object.keys(rows[r]).map(Number).sort((a,b)=>a-b).map(c=>rows[r][c]));
+  const total=Math.max(...R.map(r=>r.reduce((t,c)=>t+len(c),0))), gaps=Math.max(...R.map(r=>r.length))-1;
+  // Hauteur des bandes calculée pour que tout tienne sur un écran
+  const high=c=>c.reduce((t,z)=>t+bedsOf(z.id).reduce((n,b)=>n+succOf(b.id).length,0),0);
+  const lines=R.reduce((t,r)=>t+Math.max(1,...r.map(high)),0), pad=R.reduce((t,r)=>t+Math.max(...r.map(c=>c.reduce((n,z)=>n+34+3*bedsOf(z.id).length,0))),0);
+  const h=Math.max(7,Math.min(20,Math.floor((innerHeight-230-pad)/lines)));
+  $('plan').innerHTML=`<div class="map" style="--h:${h}px;--n:${gaps};--g:${innerWidth<600?8:20}px">${R.map(r=>`<div class="mrow">${r.map(c=>`<div class="mcol" style="--w:${len(c)/total}">${c.map(z=>`<button class="mz" data-zoom="${esc(z.id)}" aria-label="Ouvrir ${esc(z.name)}"><strong>${esc(z.name)}</strong>${bedsOf(z.id).map(b=>`<span class="mb" style="width:${b.length/len(c)*100}%">${succOf(b.id).map(s=>{const l=onLine(b.id,s),ref=Math.max(b.length,used(l));return `<span class="ms">${l.map(p=>{const k=S.crops[p.crop];return `<i class="${q&&!k?.name.toLowerCase().includes(q)?'dim':''}" style="width:${p.m/ref*100}%;background:${esc(k?.color||'#ccc')}" title="N° ${esc(b.num)} : ${esc(k?.name)}, ${fmt(p.m,2)} m">${h>=11?esc(k?.name||''):''}</i>`}).join('')}</span>`}).join('')}</span>`).join('')}</button>`).join('')}</div>`).join('')}</div>`).join('')}</div><p class="note" style="margin-top:12px">Clique sur une zone pour l’ouvrir et la modifier. Dans chaque bande : 1re succession en haut, 2e en bas.</p>`;
 }
 function jobs(){
   const g={};
@@ -256,7 +284,7 @@ function jobs(){
 const whenTxt=j=>j.when?`À semer semaine ${week(j.when)} (${jour(j.when)}), plantation le ${jour(date(j.date))}`:j.date?`Plantation le ${jour(date(j.date))}`:'';
 let shown=[], only=false;
 function drawSemis(){
-  $('chips').innerHTML=[1,2,3,0].map(s=>`<button class="btn" data-succ="${s}" aria-pressed="${s===succ}">${s?ORD[s]+' succession':'Toute l’année'}</button>`).join('');
+  $('chips').innerHTML=[1,2,0].map(s=>`<button class="btn" data-succ="${s}" aria-pressed="${s===succ}">${s?ORD[s]+' succession':'Toute l’année'}</button>`).join('');
   shown=jobs(); $('copy').hidden=!shown.length;
   const left=shown.filter(j=>!j.done), mot=left.filter(j=>mode(j.crop)==='semis').reduce((t,j)=>t+j.sow,0);
   $('semtot').textContent=shown.length?`${left.length} semis à faire. En mottes : ${fmt(mot)} plants, soit ${fmt(Math.ceil(mot/plateau()))} plateau${mot>plateau()?'x':''} (${fmt(taux(),1)} % de marge et pertes compris).`:'';
@@ -280,6 +308,7 @@ function drawFerme(){
   if(document.activeElement!==$('plat'))$('plat').value=plateau();
   const open=new Set([...document.querySelectorAll('#zones details[open]')].map(d=>d.dataset.z));
   $('zones').innerHTML=zonesS().map(z=>{const bs=bedsOf(z.id);return `<div class="panel"><div class="zhead" data-k="zones" data-id="${esc(z.id)}"><label class="f">Zone<input data-f="name" value="${esc(z.name)}"></label><button class="btn del" data-del>Supprimer</button></div>
+   <div class="two" data-k="zones" data-id="${esc(z.id)}" style="margin-top:8px"><label class="f">Rangée sur le plan<input data-f="row" inputmode="numeric" placeholder="en bas" value="${z.row||''}"></label><label class="f">Colonne<input data-f="col" inputmode="numeric" placeholder="à la suite" value="${z.col||''}"></label></div>
    <details data-z="${esc(z.id)}" ${open.has(z.id)?'open':''}><summary>${bs.length} bande${bs.length>1?'s':''} : voir et modifier</summary>${bs.map(b=>`<div class="brow" data-k="beds" data-id="${esc(b.id)}"><label class="f">Bande n°<input data-f="num" value="${esc(b.num)}"></label><label class="f">Longueur (m)<input data-f="length" inputmode="decimal" value="${esc(String(b.length).replace('.',','))}"></label><label class="f">Largeur<select data-f="width"><option value="100" ${b.width===100?'selected':''}>1 m</option><option value="120" ${b.width===120?'selected':''}>1,20 m</option></select></label><button class="btn del" data-del aria-label="Supprimer la bande ${esc(b.num)}">✕</button></div>`).join('')}
    <button class="btn" data-addbed="${esc(z.id)}" style="margin-top:12px">Ajouter une bande</button></details></div>`}).join('');
   document.querySelectorAll('#zones [data-del]').forEach(markSure);
@@ -291,7 +320,7 @@ function openDlg(p,bed,s){
   const c=p&&S.crops[p.crop]; cur={id:p?.id,bed:bed||p.bed};
   const b=S.beds[cur.bed];
   $('dt').textContent=`${S.zones[b.zone]?.name||''}, bande n° ${b.num}`;
-  $('ps').value=p?.succ||s; $('pc').value=c?.name||''; $('pe').value=c?String(c.spacing).replace('.',','):'23';
+  $('ps3').hidden=$('ps3').disabled=p?.succ!==3; $('ps').value=p?.succ||s; $('pc').value=c?.name||''; $('pe').value=c?String(c.spacing).replace('.',','):'23';
   $('pm').value=p?String(p.m).replace('.',','):''; $('pr').value=p?.rows||''; $('pd').value=p?.date||'';
   $('pdel').hidden=!p; $('err').textContent=''; $('dlg').showModal(); live2();
 }
@@ -332,6 +361,7 @@ $('pf').onsubmit=async ev=>{
 document.addEventListener('click',async ev=>{
   const t=ev.target.closest('button'); if(!t)return; const d=t.dataset;
   if(d.tab){tab=d.tab;sure=null;LS.set('tab',tab);t.blur();draw();scrollTo(0,0)}
+  else if(d.zoom)go(d.zoom);
   else if(d.p&&S.plantings[d.p])openDlg(S.plantings[d.p]);
   else if(d.b)openDlg(null,d.b,Number(d.s));
   else if(d.succ!==undefined){succ=Number(d.succ);LS.set('succ',succ);draw()}
@@ -352,7 +382,7 @@ document.addEventListener('change',ev=>{
   const r=t.closest('[data-id]'),f=t.dataset.f; if(!r||!f)return;
   const o=S[r.dataset.k][r.dataset.id]; if(!o)return;
   let v=t.value.trim();
-  if(['spacing','length','width','pep'].includes(f)){v=num(v);if(!v&&f!=='pep'){toast('Indique un nombre plus grand que 0.');t.value=String(o[f]).replace('.',',');return}}
+  if(['spacing','length','width','pep','row','col'].includes(f)){v=num(v);if(f==='row'||f==='col')v=Math.floor(v);if(!v&&!['pep','row','col'].includes(f)){toast('Indique un nombre plus grand que 0.');t.value=String(o[f]).replace('.',',');return}}
   else if(!v){t.value=o[f];return toast('Ce champ ne peut pas être vide.')}
   if(f==='name'&&r.dataset.k==='crops'){const x=findCrop(v);if(x&&x.id!==o.id){t.value=o.name;return toast('Cette culture existe déjà.')}}
   // L'objet local suit tout de suite, pour que deux champs modifiés d'affilée ne s'écrasent pas
@@ -360,7 +390,11 @@ document.addEventListener('change',ev=>{
 });
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty)render()},300));
 $('year').onchange=()=>{year=Number($('year').value);LS.set('year',year);draw()};
-$('fz').onchange=()=>{LS.set('zone',$('fz').value);draw()};
+const go=z=>{location.hash=z?'zone-'+z:'plan'};
+$('fz').onchange=()=>go($('fz').value);
+$('back').onclick=()=>go('');
+addEventListener('hashchange',()=>{if(location.hash.startsWith('#zone-'))tab='plan';draw();scrollTo(0,0)});
+addEventListener('resize',()=>{if(tab==='plan'&&!location.hash.startsWith('#zone-'))render()});
 $('fc').oninput=drawPlan;
 $('cq').oninput=drawCrops;
 $('chk').onclick=()=>{only=!only;drawCrops()};
