@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planif de la ferme</title>
-<meta name="claude:search" content="Planning de culture d'une ferme florale. On y règle les zones, les bandes et les cultures, on indique ce qui se sème en mottes ou en direct, on place des mètres de culture sur chaque bande pour trois successions par an, et la page calcule les plants et la liste des semis à faire avec un taux de marge. Plan coloré des bandes, utilisable sur ordinateur et téléphone.">
+<meta name="claude:search" content="Planning de culture d'une ferme florale. On y règle les zones, les bandes et les cultures, on indique ce qui se sème en mottes, en direct ou en barquettes, on place des mètres de culture sur chaque bande pour trois successions par an, et la page calcule les plants et la liste des semis à faire avec un taux de marge. Plan coloré des bandes, utilisable sur ordinateur et téléphone.">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
@@ -173,7 +173,7 @@ const autoRows=(w,e)=>Math.max(1,Math.floor((w-24)/e+1e-9)+1);
 const perRow=(m,e)=>Math.floor(Math.round(m*100)/e+1e-9);
 const ecart=c=>num(c?.spacing)||23;
 const plants=p=>{const b=S.beds[p.bed],e=ecart(S.crops[p.crop]);return b?(p.rows||autoRows(b.width,e))*perRow(p.m,e):0};
-const MODES={semis:'Semis en motte',direct:'Semis direct',autre:'Pas de semis (bulbe, vivace, achat)'}, mode=c=>MODES[c?.mode]?c.mode:'semis';
+const MODES={semis:'Semis en motte',direct:'Semis direct',ws:'Winter sowing (barquettes)',autre:'Pas de semis (bulbe, vivace, achat)'}, mode=c=>MODES[c?.mode]?c.mode:'semis';
 const plateau=()=>S.settings.main?.plateau||140; // mottes par plateau
 const aSemer=n=>Math.ceil(n*(100+taux())/100-1e-9);
 const onLine=(bed,s,but)=>list('plantings').filter(p=>p.year===year&&p.bed===bed&&p.succ===s&&p.id!==but).sort((a,b)=>(a.o||0)-(b.o||0));
@@ -260,7 +260,7 @@ function drawSemis(){
   shown=jobs(); $('copy').hidden=!shown.length;
   const left=shown.filter(j=>!j.done), mot=left.filter(j=>mode(j.crop)==='semis').reduce((t,j)=>t+j.sow,0);
   $('semtot').textContent=shown.length?`${left.length} semis à faire. En mottes : ${fmt(mot)} plants, soit ${fmt(Math.ceil(mot/plateau()))} plateau${mot>plateau()?'x':''} (${fmt(taux(),1)} % de marge et pertes compris).`:'';
-  $('semis').innerHTML=shown.map((j,i)=>`<div class="job ${j.done?'done':''}"><input type="checkbox" id="j${i}" data-job="${i}" ${j.done?'checked':''} aria-label="${esc(j.crop.name)} semé"><label for="j${i}"><strong><span class="dot" style="background:${esc(j.crop.color)}"></span>${esc(j.crop.name)}</strong>${succ?'':` <span class="note">${ORD[j.succ]} succession</span>`}</label><div class="n">${mode(j.crop)==='direct'?`${fmt(j.m,2)} m<small>semis direct</small>`:`${fmt(j.sow)}<small>à semer, ${fmt(j.sow/plateau(),1)} plateau${j.sow/plateau()>=2?'x':''}</small>`}</div><p class="note">${mode(j.crop)==='direct'?'':`${fmt(j.n)} plants en place, `}${fmt(j.m,2)} m tous les ${fmt(ecart(j.crop),1)} cm. ${esc(j.where.map(w=>`${w.z} n° ${w.b} (${fmt(w.m,2)} m)`).join(', '))}.${whenTxt(j)?'<br>'+whenTxt(j)+'.':''}</p></div>`).join('')||`<p>Aucune culture placée ${succ?'sur la '+ORD[succ]+' succession':''} pour ${year}. Place des cultures dans le plan et la liste des semis se remplit ici.</p>`;
+  $('semis').innerHTML=shown.map((j,i)=>`<div class="job ${j.done?'done':''}"><input type="checkbox" id="j${i}" data-job="${i}" ${j.done?'checked':''} aria-label="${esc(j.crop.name)} semé"><label for="j${i}"><strong><span class="dot" style="background:${esc(j.crop.color)}"></span>${esc(j.crop.name)}</strong>${succ?'':` <span class="note">${ORD[j.succ]} succession</span>`}</label><div class="n">${mode(j.crop)==='direct'?`${fmt(j.m,2)} m<small>semis direct</small>`:mode(j.crop)==='ws'?`${fmt(j.n)}<small>plants, en barquettes</small>`:`${fmt(j.sow)}<small>à semer, ${fmt(j.sow/plateau(),1)} plateau${j.sow/plateau()>=2?'x':''}</small>`}</div><p class="note">${mode(j.crop)==='semis'?`${fmt(j.n)} plants en place, `:''}${fmt(j.m,2)} m tous les ${fmt(ecart(j.crop),1)} cm. ${esc(j.where.map(w=>`${w.z} n° ${w.b} (${fmt(w.m,2)} m)`).join(', '))}.${whenTxt(j)?'<br>'+whenTxt(j)+'.':''}</p></div>`).join('')||`<p>Aucune culture placée ${succ?'sur la '+ORD[succ]+' succession':''} pour ${year}. Place des cultures dans le plan et la liste des semis se remplit ici.</p>`;
 }
 function drawCrops(){
   const q=$('cq').value.trim().toLowerCase(), chk=list('crops').filter(c=>c.check).length;
