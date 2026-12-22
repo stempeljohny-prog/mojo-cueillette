@@ -280,7 +280,7 @@ const rond=c=>`<svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="29" fill="${c
 const MARKS={
   chalet:{n:'Chalet',w:9,s:toit('#3a6ea8',56)},
   atelier:{n:'Atelier',w:10,s:toit('#b0564a')},
-  hangar:{n:'Hangar',w:9,s:toit('#5b7690',36)},
+  hangar:{n:'Container',w:9,s:toit('#5b7690',36)},
   poulailler:{n:'Poulailler',w:7,s:toit('#c77b4f')},
   pepiniere:{n:'Pépinière',w:7,s:`<svg viewBox="0 0 100 50"><rect x="1" y="1" width="98" height="48" rx="3" fill="#bcd3d8" stroke="#7f9ba2" stroke-width="2"/><path d="M25 1v48M50 1v48M75 1v48" stroke="#7f9ba2" stroke-width="2"/></svg>`},
   mare:{n:'Mare',w:6,s:`<svg viewBox="0 0 100 64"><ellipse cx="50" cy="32" rx="49" ry="31" fill="#6db0cc"/></svg>`},
@@ -313,12 +313,12 @@ const drop=ev=>{
   // Rattacher le repère à la rangée la plus proche
   const x=ev.clientX-d.dx,y=ev.clientY-d.dy, far=b=>Math.max(b.top-y,y-b.bottom,0);
   const row=[...document.querySelectorAll('.mrow')].sort((a,b)=>far(a.getBoundingClientRect())-far(b.getBoundingClientRect()))[0], b=row.getBoundingClientRect();
-  setMark({row:Number(row.dataset.r),x:clamp((x-b.left)/b.width*100,0,100),y:clamp((y-b.top)/b.height*100,-20,115)});
+  setMark({row:Number(row.dataset.r),x:clamp((x-b.left)/b.width*100,0,100),y:clamp((y-b.top)/b.height*100,-30,115)});
 };
 $('plan').addEventListener('pointerup',drop); $('plan').addEventListener('pointercancel',drop);
 $('plan').addEventListener('keydown',ev=>{
   const e=ev.target.closest('.edit .mk'),k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-2],ArrowDown:[0,2]}[ev.key]; if(!e||!k)return; ev.preventDefault();
-  mark=e.dataset.mark;const m=S.marks[mark];setMark({x:clamp(m.x+k[0],0,100),y:clamp(m.y+k[1],-20,115)});document.querySelector('.mk.on')?.focus();
+  mark=e.dataset.mark;const m=S.marks[mark];setMark({x:clamp(m.x+k[0],0,100),y:clamp(m.y+k[1],-30,115)});document.querySelector('.mk.on')?.focus();
 });
 
 // Une 3e ligne n'apparaît que si une ancienne culture s'y trouve encore
@@ -335,7 +335,7 @@ function drawMap(zs,q){
   const high=c=>c.reduce((t,z)=>t+bedsOf(z.id).reduce((n,b)=>n+succOf(b.id).length,0),0);
   const lines=R.reduce((t,r)=>t+Math.max(1,...r.map(high)),0), pad=R.reduce((t,r)=>t+Math.max(...r.map(c=>c.reduce((n,z)=>n+34+3*bedsOf(z.id).length,0))),0);
   // Bande libre en haut du plan pour les bâtiments situés au-dessus des zones
-  const first=list('marks').filter(m=>keys.includes(m.row)?m.row===keys[0]:true), top=marking||first.some(m=>m.y<0)?(innerWidth<600?36:72):0;
+  const first=list('marks').filter(m=>keys.includes(m.row)?m.row===keys[0]:true), up=Math.max(marking?25:0,...first.map(m=>-m.y)), small=innerWidth<600, top=up>0?Math.max(small?36:72,up*(small?2.6:3.9)):0;
   const h=Math.max(innerWidth<900?7:12,Math.min(20,Math.floor((innerHeight-230-pad-top)/lines)));
   $('plan').innerHTML=`<div class="map ${marking?'edit':''}" style="padding-top:${top}px;--m:${1/total};--h:${h}px;--n:${gaps};--g:${innerWidth<600?8:20}px">${R.map((r,i)=>`<div class="mrow" data-r="${keys[i]}">${r.map(c=>`<div class="mcol ${espace(c[0])?'near':''}" style="--e:${espace(c[0])};--w:${len(c)/total}">${c.map(z=>`<button class="mz" data-zoom="${esc(z.id)}" aria-label="Ouvrir ${esc(z.name)}"><strong>${esc(z.name)}</strong>${bedsOf(z.id).map(b=>`<span class="mb" style="width:${b.length/len(c)*100}%">${succOf(b.id).map(s=>{const l=onLine(b.id,s),ref=Math.max(b.length,used(l));return `<span class="ms">${l.map(p=>{const k=S.crops[p.crop];return `<i class="${q&&!k?.name.toLowerCase().includes(q)?'dim':''}" style="width:${p.m/ref*100}%;background:${esc(k?.color||'#ccc')}" title="N° ${esc(b.num)} : ${esc(k?.name)}, ${fmt(p.m,2)} m">${h>=11?esc(k?.name||''):''}</i>`}).join('')}</span>`}).join('')}</span>`).join('')}</button>`).join('')}</div>`).join('')}${list('marks').filter(m=>keys.includes(m.row)?m.row===keys[i]:!i).map(markHtml).join('')}</div>`).join('')}</div><p class="note" style="margin-top:12px">Clique sur une zone pour l’ouvrir et la modifier. Dans chaque bande : 1re succession en haut, 2e en bas.</p>`;
 }
