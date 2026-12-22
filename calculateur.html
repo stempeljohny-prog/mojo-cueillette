@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculateur de bandes</title>
+<meta name="claude:search" content="Calculateur pour bandes de fleurs, en deux onglets. Le premier donne le nombre de plants au m² et par bande selon l'écartement, la largeur et la longueur, avec un plan de la bande vue de dessus. Le second donne le poids en kg de Végéthumus et d'Actimus à épandre. Style vert sauge, pensé pour le téléphone.">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f7f5ef,#18211c);--surface:light-dark(#fffefa,#222d26);--line:light-dark(#d3d6c8,#3d4b41);
+  --ink:light-dark(#293d32,#edf0e6);--soft:light-dark(#5a665a,#adb9ac);
+  --accent:light-dark(#456c52,#9cc4a6);--on:light-dark(#fff,#18211c);
+  --soil:light-dark(#6b4e3a,#4a372a);--flower:#f0a3b5}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 'DM Sans',system-ui,sans-serif;overflow-x:clip}
+main{max-width:640px;margin:auto;padding:20px 16px 48px}
+h1{font:400 32px/1.05 'DM Serif Display',Georgia,serif;margin-bottom:16px}
+[role=tablist],.opts{display:flex;gap:8px}
+button,input{font:inherit;color:inherit}
+button{min-height:48px;cursor:pointer}
+[role=tab]{flex:1;border:0;border-bottom:3px solid var(--line);background:none;font-weight:600;color:var(--soft)}
+[role=tab][aria-selected=true]{color:var(--accent);border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+fieldset{border:0;padding:0;margin-top:20px}
+legend,.field label{font-weight:600;padding:0;margin-bottom:6px;display:block}
+.opts label{flex:1;position:relative}
+.opts input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.opts span{display:grid;place-items:center;min-height:48px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);font-weight:500;white-space:nowrap}
+.opts :checked+span{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.opts :focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px}
+.unit{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);padding-right:14px;color:var(--soft)}
+.unit:focus-within{border-color:var(--accent)}
+.unit input{flex:1;width:100%;height:48px;border:0;background:none;padding:0 14px;font-weight:600;color:var(--ink);outline:0}
+.result{margin-top:24px;padding:20px;border-radius:20px;background:var(--accent);color:var(--on)}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.big{font:400 clamp(36px,11vw,52px)/1.05 'DM Serif Display',Georgia,serif;display:block;overflow-wrap:anywhere}
+.result p{margin-top:12px}
+svg{display:block;width:100%;height:auto;border-radius:14px;margin-top:24px}
+.note{color:var(--soft);font-size:14px;margin-top:8px}
+.rows{display:flex;align-items:center;gap:12px;margin-top:16px}
+.rows b{flex:1}
+.rows button{width:48px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);font-size:22px}
+.rows output{min-width:28px;text-align:center;font-weight:600;font-size:20px}
+.prod{margin-top:24px;padding-top:20px;border-top:1.5px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 16px;align-items:end}
+.prod h2{font:400 26px/1.1 'DM Serif Display',Georgia,serif;grid-column:1/-1;margin-bottom:8px}
+.prod .big{color:var(--accent);text-align:right}
+.prod .note{grid-column:1/-1}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Calculateur de bandes</h1>
+<div role="tablist" aria-label="Calculs">
+  <button role="tab" id="tab-plants" aria-controls="plants">Plants</button>
+  <button role="tab" id="tab-ferti" aria-controls="ferti">Fertilisation</button>
+</div>
+
+<fieldset id="f-ecart"><legend>Écartement</legend><div class="opts">
+  <label><input type="radio" name="ecart" id="e15" value="15"><span>15 cm</span></label>
+  <label><input type="radio" name="ecart" id="e23" value="23" checked><span>23 cm</span></label>
+  <label><input type="radio" name="ecart" id="e30" value="30"><span>30 cm</span></label>
+  <label><input type="radio" name="ecart" id="e46" value="46"><span>46 cm</span></label>
+</div></fieldset>
+<fieldset><legend>Largeur de la bande</legend><div class="opts">
+  <label><input type="radio" name="larg" id="l100" value="100" checked><span>1 m</span></label>
+  <label><input type="radio" name="larg" id="l120" value="120"><span>1,20 m</span></label>
+</div></fieldset>
+<div class="pair">
+  <div class="field"><label for="long">Longueur</label><div class="unit"><input id="long" inputmode="decimal" autocomplete="off" value="10">m</div></div>
+  <div class="field"><label for="nb">Nombre de bandes</label><div class="unit"><input id="nb" inputmode="numeric" autocomplete="off" value="1"></div></div>
+</div>
+
+<section id="plants" role="tabpanel" aria-labelledby="tab-plants">
+  <div class="result" aria-live="polite">
+    <div class="nums">
+      <div><span class="big" id="dens"></span>plants au m²</div>
+      <div><span class="big" id="total"></span>plants à prévoir</div>
+    </div>
+    <p id="detail"></p>
+  </div>
+  <div class="rows"><b>Rangs dans la largeur</b>
+    <button id="moins" aria-label="Un rang de moins">−</button><output id="rangs"></output><button id="plus" aria-label="Un rang de plus">+</button></div>
+  <svg id="plan" role="img" aria-label="Plan de la bande vue de dessus"></svg>
+  <p class="note" id="legende"></p>
+  <p class="note">Les plants au m² sont calculés en plein carré (1 m² ÷ écartement²). Les plants à prévoir comptent les rangs entiers qui tiennent dans la bande.</p>
+</section>
+
+<section id="ferti" role="tabpanel" aria-labelledby="tab-ferti" hidden>
+  <p style="margin-top:20px;font-weight:600" id="surf"></p>
+  <div class="prod"><h2>Végéthumus</h2>
+    <div class="field"><label for="dv">Dose</label><div class="unit"><input id="dv" inputmode="decimal" autocomplete="off" value="200">g/m²</div></div>
+    <span class="big" id="kv" aria-live="polite"></span>
+    <p class="note">Dose standard du fabricant : 200 g/m². Maraîchage plein champ : 150 à 400 en entretien, 200 à 500 à la plantation. Sous abri : 200 à 600 en entretien, 300 à 700 à la plantation.</p></div>
+  <div class="prod"><h2>Actimus</h2>
+    <div class="field"><label for="da">Dose</label><div class="unit"><input id="da" inputmode="decimal" autocomplete="off" value="200">g/m²</div></div>
+    <span class="big" id="ka" aria-live="polite"></span>
+    <p class="note">Maraîchage, selon le fabricant : 150 à 300 g/m².</p></div>
+  <p class="note" style="margin-top:20px">Doses des fiches techniques Frayssinet, à ajuster selon ton sol. Elles sont données pour le maraîchage : les fiches n'ont pas de dose pour les fleurs. Chaque poids est calculé pour le produit utilisé seul ; si tu mets les deux, baisse les doses.</p>
+</section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id), KEY='mojo-calculateur';
+const FIELDS=['long','nb','dv','da'];
+const num=id=>{const n=Number($(id).value.trim().replace(',','.'));return n>0&&isFinite(n)?n:0};
+const fmt=(n,d=0)=>n.toLocaleString('fr-FR',{maximumFractionDigits:d});
+const radio=n=>Number(document.querySelector(`[name=${n}]:checked`).value);
+let tab='plants', rangs=null; // null = nombre de rangs automatique
+
+function calc(){
+  const e=radio('ecart'), w=radio('larg'), L=num('long'), nb=Math.floor(num('nb'));
+  const m2=w/100*L*nb, r=rangs??Math.floor(w/e), parRang=Math.floor(Math.round(L*100)/e), total=r*parRang*nb;
+  $('dens').textContent=fmt(10000/(e*e),1);
+  $('total').textContent=fmt(total);
+  $('detail').textContent=total?`${r} rang${r>1?'s':''} × ${fmt(parRang)} plants${nb>1?` × ${fmt(nb)} bandes`:''}, sur ${fmt(m2,2)} m² (${fmt(total/m2,1)} par m² réel)`:'Indique une longueur et un nombre de bandes.';
+  $('rangs').textContent=r;
+  $('moins').disabled=r<=1; $('plus').disabled=r>=maxRangs(e,w);
+  draw(e,w,r,L);
+  $('surf').textContent=m2?`Surface à fertiliser : ${fmt(m2,2)} m²`:'Indique une longueur et un nombre de bandes.';
+  $('kv').textContent=fmt(m2*num('dv')/1000,2)+' kg';
+  $('ka').textContent=fmt(m2*num('da')/1000,2)+' kg';
+  $('f-ecart').hidden=$('plants').hidden=tab!=='plants';
+  $('ferti').hidden=tab!=='ferti';
+  for(const t of['plants','ferti']){$('tab-'+t).setAttribute('aria-selected',t===tab);$('tab-'+t).tabIndex=t===tab?0:-1}
+  try{localStorage.setItem(KEY,JSON.stringify({e,w,rangs,tab,f:FIELDS.map(i=>$(i).value)}))}catch{}
+}
+// Plants jusqu'aux deux bords de la bande
+function maxRangs(e,w){return Math.floor(w/e)+1}
+function draw(e,w,r,L){
+  const len=Math.min(200,Math.max(e,Math.round(L*100)||200)), n=Math.floor(len/e), y0=(w-(r-1)*e)/2;
+  let s=`<rect width="200" height="${w}" fill="var(--line)"/><rect width="${len}" height="${w}" fill="var(--soil)"/>`;
+  for(let i=0;i<r;i++)for(let j=0;j<n;j++){
+    const x=e/2+j*e,y=y0+i*e;
+    s+=[0,72,144,216,288].map(a=>`<circle cx="${x}" cy="${y-2.6}" r="2.4" fill="var(--flower)" transform="rotate(${a} ${x} ${y})"/>`).join('')+`<circle cx="${x}" cy="${y}" r="1.7" fill="#fff3c4"/>`;
+  }
+  $('plan').setAttribute('viewBox',`0 0 200 ${w}`);
+  $('plan').innerHTML=s;
+  $('legende').textContent=(L>2?'Les 2 premiers mètres de la bande':'La bande')+`, vus de dessus : ${e} cm entre les plants et entre les rangs.`;
+}
+
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s){
+  if($('e'+s.e))$('e'+s.e).checked=true;
+  if($('l'+s.w))$('l'+s.w).checked=true;
+  FIELDS.forEach((i,k)=>{if(typeof s.f?.[k]==='string')$(i).value=s.f[k]});
+  if(Number.isInteger(s.rangs)&&s.rangs>=1&&s.rangs<=maxRangs(radio('ecart'),radio('larg')))rangs=s.rangs;
+  if(s.tab==='ferti')tab='ferti';
+}}catch{}
+document.querySelectorAll('[type=radio]').forEach(i=>i.addEventListener('change',()=>{rangs=null;calc()}));
+FIELDS.forEach(i=>{$(i).addEventListener('input',calc);$(i).addEventListener('focus',e=>e.target.select())});
+for(const [id,d] of[['moins',-1],['plus',1]])$(id).addEventListener('click',()=>{rangs=Number($('rangs').textContent)+d;calc()});
+for(const t of['plants','ferti']){
+  $('tab-'+t).addEventListener('click',()=>{tab=t;calc()});
+  $('tab-'+t).addEventListener('keydown',e=>{if(/Arrow(Left|Right)/.test(e.key)){tab=t==='plants'?'ferti':'plants';calc();$('tab-'+tab).focus()}});
+}
+calc();
+}
+</script>
+</body>
+</html>
