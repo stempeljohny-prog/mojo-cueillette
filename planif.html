@@ -46,7 +46,7 @@ nav button[aria-current=page]{color:var(--accent);border-color:var(--accent)}
 .mrow{display:flex;position:relative}
 .mcol{flex:0 0 calc((100% - var(--n)*var(--g))*var(--w));display:grid;gap:12px;align-content:start;margin-left:auto}
 .mcol:first-child{margin-left:0}
-.mcol.near{margin-left:calc((100% - var(--n)*var(--g))*var(--m))}
+.mcol.near{margin-left:calc((100% - var(--n)*var(--g))*var(--m)*var(--e))}
 .mk{position:absolute;transform:translate(-50%,-50%);border:0;background:none;padding:0;pointer-events:none;text-align:center;font-size:13px;font-weight:600;line-height:1.1;color:var(--ink)}
 .mk svg{display:block;width:100%;height:auto;overflow:visible}
 .edit .mz{pointer-events:none;opacity:.45}
@@ -103,7 +103,7 @@ dialog form{display:grid;gap:14px}
 #toast button{border:0;background:none;font-weight:600;text-decoration:underline;min-height:32px}
 [hidden]{display:none!important}
 @media(max-width:600px){
-  .mz strong{font-size:13px}.ms i{font-size:0;padding:0}
+  .mz strong{font-size:13px}.ms i{font-size:0;padding:0}.map:not(.edit) .mk span{display:none}
   .bed{grid-template-columns:minmax(0,1fr)}.bed>div:first-child{display:flex;gap:8px;align-items:baseline}
   .soil{height:44px}.bar label{flex:1 1 40%}
   .crop{display:flex;flex-wrap:wrap}.crop>input{flex:0 0 44px}.crop>:nth-child(2){flex:1 1 calc(100% - 54px)}.crop>:nth-child(n+3):not(button){flex:1 1 calc(50% - 5px)}
@@ -127,7 +127,7 @@ dialog form{display:grid;gap:14px}
     <div class="bar" id="msel" style="margin:14px 0 0"><label>Nom<input id="mname" autocomplete="off"></label><button class="btn" id="mless" aria-label="Plus petit">−</button><button class="btn" id="mmore" aria-label="Plus grand">+</button><button class="btn del" id="mdel">Supprimer</button></div>
   </div>
   <div id="plan"></div>
-  <button class="btn" id="medit" style="margin-top:12px">Ajouter ou déplacer chalet, ateliers, mares</button>
+  <button class="btn" id="medit" style="margin-top:12px">Ajouter ou déplacer bâtiments, mares, arbres</button>
 </section>
 <section id="v-semis" hidden>
   <div class="bar" style="margin-top:16px"><div class="chips" id="chips"></div><button class="btn" id="copy">Copier pour Sheets</button></div>
@@ -274,21 +274,31 @@ function drawPlan(){
 }
 /* ---- Repères : chalet, ateliers, mares ---- */
 // Position en % de la rangée du plan, largeur en % du plan : le dessin suit la taille de l'écran
+// Formes simples, vues de dessus
+const toit=(c,h=44)=>`<svg viewBox="0 0 100 ${h}"><rect width="100" height="${h}" rx="3" fill="${c}"/><path d="M0 ${h/2}h100" stroke="#fff" stroke-opacity=".45" stroke-width="2"/></svg>`;
+const rond=c=>`<svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="29" fill="${c}"/></svg>`;
 const MARKS={
-  chalet:{n:'Chalet',w:14,s:`<svg viewBox="0 0 120 88"><path d="M18 40h84v44H18z" fill="#b98455"/><path d="M60 14 102 40v44H60z" fill="#a37046"/><path d="M18 51h84M18 62h84M18 73h84" stroke="#8a5c38" stroke-width="1.5"/><path d="M84 8h10v24H84z" fill="#8d8478"/><path d="M60 4 8 42l5 6 47-33 47 33 5-6z" fill="#5a3d2b"/><path d="M60 15 22 42h76z" fill="#c9966a"/><path d="M50 56h20v28H50z" fill="#4c6b52"/><circle cx="66" cy="71" r="1.6" fill="#f6c667"/><path d="M25 54h17v15H25zM78 54h17v15H78z" fill="#fbe7a6" stroke="#5a3d2b" stroke-width="2.5"/><path d="M33.5 54v15M86.5 54v15" stroke="#5a3d2b" stroke-width="2"/><path d="M23 70h21v5H23zM76 70h21v5H76z" fill="#5a3d2b"/><path d="M25 70q3-5 6 0 3-5 6 0 3-5 6 0M78 70q3-5 6 0 3-5 6 0 3-5 6 0" fill="#f0a3b5"/><path d="M10 84h100v3H10z" fill="#7d9a6a"/></svg>`},
-  atelier:{n:'Atelier',w:10,s:`<svg viewBox="0 0 120 76"><path d="M12 28h96v44H12z" fill="#8a9aa0"/><path d="M24 28v44M36 28v44M84 28v44M96 28v44" stroke="#738389" stroke-width="1.5"/><path d="M4 28 18 8h84l14 20z" fill="#a4503f"/><path d="M30 8 24 28M60 8v20M90 8l6 20" stroke="#8b3f31" stroke-width="2"/><path d="M40 36h40v36H40z" fill="#6b4e3a"/><path d="M60 36v36M40 36l20 36M80 36 60 72" stroke="#cdb8a4" stroke-width="2"/><path d="M6 72h108v3H6z" fill="#7d9a6a"/></svg>`},
-  mare:{n:'Mare',w:10,s:`<svg viewBox="0 0 120 70"><path d="M14 40C8 22 34 10 58 14s52 2 54 22-22 30-50 30S20 60 14 40z" fill="#8fae7c"/><path d="M20 40c-4-14 18-22 38-19s46 1 47 16-20 24-43 24-38-6-42-21z" fill="#5f9fb5"/><path d="M34 34q10-4 20 0M62 50q12-4 24 0M70 30q8-3 15 0" stroke="#b9dde6" stroke-width="2" fill="none"/><path d="M42 48a8 4 0 1 1 7 3l-5-4z" fill="#4f7f55"/><path d="M80 41a7 3.500 0 1 1 6 3l-4-3z" fill="#4f7f55"/><circle cx="47" cy="45" r="2.500" fill="#f0a3b5"/><path d="M98 48V18M104 46V24M92 52V26" stroke="#4f7f55" stroke-width="2"/><path d="M98 12v9M104 18v9M92 20v9" stroke="#7a5236" stroke-width="4" stroke-linecap="round"/></svg>`},
-  arbre:{n:'Arbre',w:7,s:`<svg viewBox="0 0 80 90"><path d="M35 50h10l3 36H32z" fill="#7a5236"/><circle cx="26" cy="40" r="20" fill="#5e8a55"/><circle cx="54" cy="40" r="20" fill="#517a4a"/><circle cx="40" cy="24" r="22" fill="#6f9c62"/><circle cx="34" cy="18" r="8" fill="#86b077"/></svg>`}};
+  chalet:{n:'Chalet',w:9,s:toit('#3a6ea8',56)},
+  atelier:{n:'Atelier',w:10,s:toit('#b0564a')},
+  hangar:{n:'Hangar',w:9,s:toit('#5b7690',36)},
+  poulailler:{n:'Poulailler',w:7,s:toit('#c77b4f')},
+  pepiniere:{n:'Pépinière',w:7,s:`<svg viewBox="0 0 100 50"><rect x="1" y="1" width="98" height="48" rx="3" fill="#bcd3d8" stroke="#7f9ba2" stroke-width="2"/><path d="M25 1v48M50 1v48M75 1v48" stroke="#7f9ba2" stroke-width="2"/></svg>`},
+  mare:{n:'Mare',w:6,s:`<svg viewBox="0 0 100 64"><ellipse cx="50" cy="32" rx="49" ry="31" fill="#6db0cc"/></svg>`},
+  solaire:{n:'Panneaux solaires',w:9,s:`<svg viewBox="0 0 100 20"><rect width="100" height="20" fill="#2c4167"/><path d="M20 0v20M40 0v20M60 0v20M80 0v20" stroke="#8fa5c9" stroke-width="1.5"/></svg>`},
+  jardin:{n:'Jardin rond',w:8,s:`<svg viewBox="0 0 100 70"><ellipse cx="50" cy="35" rx="49" ry="34" fill="#dcbfa6"/><ellipse cx="50" cy="35" rx="11" ry="8" fill="#6db0cc"/></svg>`},
+  arbre:{n:'Arbre',w:5,s:rond('#7fa574')},
+  pourpre:{n:'Arbre pourpre',w:5,s:rond('#6d5273')},
+  sapin:{n:'Sapin',w:4.5,s:rond('#8fb0b8')}};
 let marking=false, mark=null, drag=null;
 $('madd').innerHTML=Object.entries(MARKS).map(([k,m])=>`<button class="btn" data-mk="${k}">+ ${m.n}</button>`).join('');
-const markHtml=m=>`<button class="mk ${m.id===mark?'on':''}" data-mark="${esc(m.id)}" ${marking?'':'tabindex="-1"'} style="left:${+m.x||0}%;top:${+m.y||0}%;width:${+m.w||8}%">${MARKS[m.type]?.s||''}${esc(m.name)}</button>`;
+const markHtml=m=>`<button class="mk ${m.id===mark?'on':''}" data-mark="${esc(m.id)}" aria-label="${esc(m.name||MARKS[m.type]?.n)}" ${marking?'':'tabindex="-1"'} style="left:${+m.x||0}%;top:${+m.y||0}%;width:${+m.w||8}%">${MARKS[m.type]?.s||''}<span>${esc(m.name)}</span></button>`;
 const clamp=(v,a,b)=>Math.round(Math.min(b,Math.max(a,v))*10)/10;
 function setMark(ch){const m={...S.marks[mark],...ch};S.marks[mark]=m;draw();return save([put('marks',m)])}
 $('medit').onclick=$('mdone').onclick=()=>{marking=!marking;mark=null;draw();if(marking)scrollTo(0,0)};
-$('mname').onchange=()=>{const v=$('mname').value.trim();if(v&&S.marks[mark])setMark({name:v})};
+$('mname').onchange=()=>{const v=$('mname').value.trim();if(S.marks[mark])setMark({name:v})};
 $('mless').onclick=()=>setMark({w:clamp(S.marks[mark].w-1.5,4,40)});
 $('mmore').onclick=()=>setMark({w:clamp(S.marks[mark].w+1.5,4,40)});
-$('mdel').onclick=()=>{const m=S.marks[mark];mark=null;draw();remove([['marks',m]],`${m.name} retiré du plan.`)};
+$('mdel').onclick=()=>{const m=S.marks[mark];mark=null;draw();remove([['marks',m]],`${m.name||MARKS[m.type]?.n} : retiré du plan.`)};
 $('plan').addEventListener('pointerdown',ev=>{
   const e=ev.target.closest('.edit .mk'); if(!e)return; ev.preventDefault();
   mark=e.dataset.mark; document.querySelectorAll('.mk').forEach(k=>k.classList.toggle('on',k===e));
@@ -303,15 +313,16 @@ const drop=ev=>{
   // Rattacher le repère à la rangée la plus proche
   const x=ev.clientX-d.dx,y=ev.clientY-d.dy, far=b=>Math.max(b.top-y,y-b.bottom,0);
   const row=[...document.querySelectorAll('.mrow')].sort((a,b)=>far(a.getBoundingClientRect())-far(b.getBoundingClientRect()))[0], b=row.getBoundingClientRect();
-  setMark({row:Number(row.dataset.r),x:clamp((x-b.left)/b.width*100,0,100),y:clamp((y-b.top)/b.height*100,-15,115)});
+  setMark({row:Number(row.dataset.r),x:clamp((x-b.left)/b.width*100,0,100),y:clamp((y-b.top)/b.height*100,-20,115)});
 };
 $('plan').addEventListener('pointerup',drop); $('plan').addEventListener('pointercancel',drop);
 $('plan').addEventListener('keydown',ev=>{
   const e=ev.target.closest('.edit .mk'),k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-2],ArrowDown:[0,2]}[ev.key]; if(!e||!k)return; ev.preventDefault();
-  mark=e.dataset.mark;const m=S.marks[mark];setMark({x:clamp(m.x+k[0],0,100),y:clamp(m.y+k[1],-15,115)});document.querySelector('.mk.on')?.focus();
+  mark=e.dataset.mark;const m=S.marks[mark];setMark({x:clamp(m.x+k[0],0,100),y:clamp(m.y+k[1],-20,115)});document.querySelector('.mk.on')?.focus();
 });
 
 // Une 3e ligne n'apparaît que si une ancienne culture s'y trouve encore
+const espace=z=>num(z.esp??0)||0;
 const succOf=b=>onLine(b,3).length?[1,2,3]:[1,2];
 // Toute la ferme à l'échelle : des rangées de colonnes de zones, placées comme sur la feuille
 function drawMap(zs,q){
@@ -319,12 +330,14 @@ function drawMap(zs,q){
   for(const z of zs){const r=z.row||99,c=z.col||z.o||1;((rows[r]??={})[c]??=[]).push(z)}
   const len=c=>Math.max(8,...c.flatMap(z=>bedsOf(z.id).map(b=>b.length)));
   const keys=Object.keys(rows).map(Number).sort((a,b)=>a-b), R=keys.map(r=>Object.keys(rows[r]).map(Number).sort((a,b)=>a-b).map(c=>rows[r][c]));
-  const total=Math.max(...R.map(r=>r.reduce((t,c)=>t+len(c),0))), gaps=Math.max(...R.map(r=>r.length))-1;
+  const total=Math.max(...R.map(r=>r.reduce((t,c,i)=>t+len(c)+(i?espace(c[0]):0),0))), gaps=Math.max(1,...R.map(r=>r.filter((c,i)=>i&&!espace(c[0])).length));
   // Hauteur des bandes calculée pour que tout tienne sur un écran
   const high=c=>c.reduce((t,z)=>t+bedsOf(z.id).reduce((n,b)=>n+succOf(b.id).length,0),0);
   const lines=R.reduce((t,r)=>t+Math.max(1,...r.map(high)),0), pad=R.reduce((t,r)=>t+Math.max(...r.map(c=>c.reduce((n,z)=>n+34+3*bedsOf(z.id).length,0))),0);
-  const h=Math.max(7,Math.min(20,Math.floor((innerHeight-230-pad)/lines)));
-  $('plan').innerHTML=`<div class="map ${marking?'edit':''}" style="--m:${1/total};--h:${h}px;--n:${gaps};--g:${innerWidth<600?8:20}px">${R.map((r,i)=>`<div class="mrow" data-r="${keys[i]}">${r.map(c=>`<div class="mcol ${c[0].near?'near':''}" style="--w:${len(c)/total}">${c.map(z=>`<button class="mz" data-zoom="${esc(z.id)}" aria-label="Ouvrir ${esc(z.name)}"><strong>${esc(z.name)}</strong>${bedsOf(z.id).map(b=>`<span class="mb" style="width:${b.length/len(c)*100}%">${succOf(b.id).map(s=>{const l=onLine(b.id,s),ref=Math.max(b.length,used(l));return `<span class="ms">${l.map(p=>{const k=S.crops[p.crop];return `<i class="${q&&!k?.name.toLowerCase().includes(q)?'dim':''}" style="width:${p.m/ref*100}%;background:${esc(k?.color||'#ccc')}" title="N° ${esc(b.num)} : ${esc(k?.name)}, ${fmt(p.m,2)} m">${h>=11?esc(k?.name||''):''}</i>`}).join('')}</span>`}).join('')}</span>`).join('')}</button>`).join('')}</div>`).join('')}${list('marks').filter(m=>keys.includes(m.row)?m.row===keys[i]:!i).map(markHtml).join('')}</div>`).join('')}</div><p class="note" style="margin-top:12px">Clique sur une zone pour l’ouvrir et la modifier. Dans chaque bande : 1re succession en haut, 2e en bas.</p>`;
+  // Bande libre en haut du plan pour les bâtiments situés au-dessus des zones
+  const first=list('marks').filter(m=>keys.includes(m.row)?m.row===keys[0]:true), top=marking||first.some(m=>m.y<0)?(innerWidth<600?36:72):0;
+  const h=Math.max(innerWidth<900?7:12,Math.min(20,Math.floor((innerHeight-230-pad-top)/lines)));
+  $('plan').innerHTML=`<div class="map ${marking?'edit':''}" style="padding-top:${top}px;--m:${1/total};--h:${h}px;--n:${gaps};--g:${innerWidth<600?8:20}px">${R.map((r,i)=>`<div class="mrow" data-r="${keys[i]}">${r.map(c=>`<div class="mcol ${espace(c[0])?'near':''}" style="--e:${espace(c[0])};--w:${len(c)/total}">${c.map(z=>`<button class="mz" data-zoom="${esc(z.id)}" aria-label="Ouvrir ${esc(z.name)}"><strong>${esc(z.name)}</strong>${bedsOf(z.id).map(b=>`<span class="mb" style="width:${b.length/len(c)*100}%">${succOf(b.id).map(s=>{const l=onLine(b.id,s),ref=Math.max(b.length,used(l));return `<span class="ms">${l.map(p=>{const k=S.crops[p.crop];return `<i class="${q&&!k?.name.toLowerCase().includes(q)?'dim':''}" style="width:${p.m/ref*100}%;background:${esc(k?.color||'#ccc')}" title="N° ${esc(b.num)} : ${esc(k?.name)}, ${fmt(p.m,2)} m">${h>=11?esc(k?.name||''):''}</i>`}).join('')}</span>`}).join('')}</span>`).join('')}</button>`).join('')}</div>`).join('')}${list('marks').filter(m=>keys.includes(m.row)?m.row===keys[i]:!i).map(markHtml).join('')}</div>`).join('')}</div><p class="note" style="margin-top:12px">Clique sur une zone pour l’ouvrir et la modifier. Dans chaque bande : 1re succession en haut, 2e en bas.</p>`;
 }
 function jobs(){
   const g={};
@@ -365,8 +378,8 @@ function drawFerme(){
   if(document.activeElement!==$('plat'))$('plat').value=plateau();
   const open=new Set([...document.querySelectorAll('#zones details[open]')].map(d=>d.dataset.z));
   $('zones').innerHTML=zonesS().map(z=>{const bs=bedsOf(z.id);return `<div class="panel"><div class="zhead" data-k="zones" data-id="${esc(z.id)}"><label class="f">Zone<input data-f="name" value="${esc(z.name)}"></label><button class="btn del" data-del>Supprimer</button></div>
-   <div class="two" data-k="zones" data-id="${esc(z.id)}" style="margin-top:8px"><label class="f">Rangée sur le plan<input data-f="row" inputmode="numeric" placeholder="en bas" value="${z.row||''}"></label><label class="f">Colonne<input data-f="col" inputmode="numeric" placeholder="à la suite" value="${z.col||''}"></label></div>
-   <label style="display:flex;align-items:center;gap:10px;min-height:44px" data-k="zones" data-id="${esc(z.id)}"><input type="checkbox" data-f="near" ${z.near?'checked':''}>À 1 m de la zone de gauche</label>
+   <div class="grid" data-k="zones" data-id="${esc(z.id)}" style="margin-top:8px"><label class="f">Rangée sur le plan<input data-f="row" inputmode="numeric" placeholder="en bas" value="${z.row||''}"></label><label class="f">Colonne<input data-f="col" inputmode="numeric" placeholder="à la suite" value="${z.col||''}"></label><label class="f">Espace à gauche (m)<input data-f="esp" inputmode="decimal" placeholder="auto" value="${espace(z)?fmt(espace(z),1):''}"></label></div>
+   
    <details data-z="${esc(z.id)}" ${open.has(z.id)?'open':''}><summary>${bs.length} bande${bs.length>1?'s':''} : voir et modifier</summary>${bs.map(b=>`<div class="brow" data-k="beds" data-id="${esc(b.id)}"><label class="f">Bande n°<input data-f="num" value="${esc(b.num)}"></label><label class="f">Longueur (m)<input data-f="length" inputmode="decimal" value="${esc(String(b.length).replace('.',','))}"></label><label class="f">Largeur<select data-f="width"><option value="100" ${b.width===100?'selected':''}>1 m</option><option value="120" ${b.width===120?'selected':''}>1,20 m</option></select></label><button class="btn del" data-del aria-label="Supprimer la bande ${esc(b.num)}">✕</button></div>`).join('')}
    <button class="btn" data-addbed="${esc(z.id)}" style="margin-top:12px">Ajouter une bande</button></details></div>`}).join('');
   document.querySelectorAll('#zones [data-del]').forEach(markSure);
@@ -440,9 +453,9 @@ document.addEventListener('change',ev=>{
   if(t.dataset.job!==undefined){const j=shown[t.dataset.job],on=t.checked;save(j.ps.map(p=>put('plantings',p,{sown:on})));return}
   const r=t.closest('[data-id]'),f=t.dataset.f; if(!r||!f)return;
   const o=S[r.dataset.k][r.dataset.id]; if(!o)return;
-  let v=f==='near'?t.checked:t.value.trim();
-  if(['spacing','length','width','pep','row','col'].includes(f)){v=num(v);if(f==='row'||f==='col')v=Math.floor(v);if(!v&&!['pep','row','col'].includes(f)){toast('Indique un nombre plus grand que 0.');t.value=String(o[f]).replace('.',',');return}}
-  else if(!v&&f!=='near'){t.value=o[f];return toast('Ce champ ne peut pas être vide.')}
+  let v=t.value.trim();
+  if(['spacing','length','width','pep','row','col','esp'].includes(f)){v=num(v);if(f==='row'||f==='col')v=Math.floor(v);if(!v&&!['pep','row','col','esp'].includes(f)){toast('Indique un nombre plus grand que 0.');t.value=String(o[f]).replace('.',',');return}}
+  else if(!v){t.value=o[f];return toast('Ce champ ne peut pas être vide.')}
   if(f==='name'&&r.dataset.k==='crops'){const x=findCrop(v);if(x&&x.id!==o.id){t.value=o.name;return toast('Cette culture existe déjà.')}}
   // L'objet local suit tout de suite, pour que deux champs modifiés d'affilée ne s'écrasent pas
   S[r.dataset.k][o.id]={...o,[f]:v}; if(f==='spacing'||f==='mode')delete S[r.dataset.k][o.id].check; save([put(r.dataset.k,S[r.dataset.k][o.id])]);
