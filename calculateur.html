@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calculateur de bandes</title>
-<meta name="claude:search" content="Calculateur pour bandes de fleurs, en deux onglets. Le premier donne le nombre de plants au m² et par bande selon l'écartement, la largeur et la longueur, avec un plan de la bande vue de dessus. Le second donne le poids en kg de Végéthumus et d'Actimus à épandre. Style vert sauge, pensé pour le téléphone.">
+<meta name="claude:search" content="Calculateur pour bandes de fleurs, en deux onglets. Le premier donne le nombre de plants au m² et par bande selon l'écartement, la largeur et la longueur, avec un plan de la bande en quinconce, vue de dessus. Le second donne le poids en kg de Végéthumus et d'Actimus à épandre. Style vert sauge, pensé pour le téléphone.">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
@@ -83,11 +83,11 @@ svg{display:block;width:100%;height:auto;border-radius:14px;margin-top:24px}
     </div>
     <p id="detail"></p>
   </div>
-  <div class="rows"><b>Rangs dans la largeur</b>
-    <button id="moins" aria-label="Un rang de moins">−</button><output id="rangs"></output><button id="plus" aria-label="Un rang de plus">+</button></div>
+  <div class="rows"><b>Lignes dans la largeur</b>
+    <button id="moins" aria-label="Une ligne de moins">−</button><output id="rangs"></output><button id="plus" aria-label="Une ligne de plus">+</button></div>
   <svg id="plan" role="img" aria-label="Plan de la bande vue de dessus"></svg>
   <p class="note" id="legende"></p>
-  <p class="note">Les plants au m² sont calculés en plein carré (1 m² ÷ écartement²). Les plants à prévoir comptent les rangs entiers qui tiennent dans la bande.</p>
+  <p class="note">Les plants au m² sont calculés en plein carré (1 m² ÷ écartement²). Les plants à prévoir comptent les lignes réellement plantées.</p>
 </section>
 
 <section id="ferti" role="tabpanel" aria-labelledby="tab-ferti" hidden>
@@ -110,14 +110,16 @@ const FIELDS=['long','nb','dv','da'];
 const num=id=>{const n=Number($(id).value.trim().replace(',','.'));return n>0&&isFinite(n)?n:0};
 const fmt=(n,d=0)=>n.toLocaleString('fr-FR',{maximumFractionDigits:d});
 const radio=n=>Number(document.querySelector(`[name=${n}]:checked`).value);
-let tab='plants', rangs=null; // null = nombre de rangs automatique
+// Lignes par défaut : LIGNES[largeur][écartement]
+const LIGNES={100:{15:6,23:4,30:3,46:2},120:{15:7,23:5,30:4,46:3}};
+let tab='plants', rangs=null; // null = nombre de lignes par défaut
 
 function calc(){
   const e=radio('ecart'), w=radio('larg'), L=num('long'), nb=Math.floor(num('nb'));
-  const m2=w/100*L*nb, r=rangs??Math.floor(w/e), parRang=Math.floor(Math.round(L*100)/e), total=r*parRang*nb;
+  const m2=w/100*L*nb, r=rangs??LIGNES[w][e], parRang=Math.floor(Math.round(L*100)/e), total=r*parRang*nb;
   $('dens').textContent=fmt(10000/(e*e),1);
   $('total').textContent=fmt(total);
-  $('detail').textContent=total?`${r} rang${r>1?'s':''} × ${fmt(parRang)} plants${nb>1?` × ${fmt(nb)} bandes`:''}, sur ${fmt(m2,2)} m² (${fmt(total/m2,1)} par m² réel)`:'Indique une longueur et un nombre de bandes.';
+  $('detail').textContent=total?`${r} ligne${r>1?'s':''} × ${fmt(parRang)} plants${nb>1?` × ${fmt(nb)} bandes`:''}, sur ${fmt(m2,2)} m² (${fmt(total/m2,1)} par m² réel)`:'Indique une longueur et un nombre de bandes.';
   $('rangs').textContent=r;
   $('moins').disabled=r<=1; $('plus').disabled=r>=maxRangs(e,w);
   draw(e,w,r,L);
@@ -129,18 +131,18 @@ function calc(){
   for(const t of['plants','ferti']){$('tab-'+t).setAttribute('aria-selected',t===tab);$('tab-'+t).tabIndex=t===tab?0:-1}
   try{localStorage.setItem(KEY,JSON.stringify({e,w,rangs,tab,f:FIELDS.map(i=>$(i).value)}))}catch{}
 }
-// Plants jusqu'aux deux bords de la bande
+// Maximum : des plants jusqu'aux deux bords de la bande
 function maxRangs(e,w){return Math.floor(w/e)+1}
 function draw(e,w,r,L){
-  const len=Math.min(200,Math.max(e,Math.round(L*100)||200)), n=Math.floor(len/e), y0=(w-(r-1)*e)/2;
+  const len=Math.min(200,Math.max(e,Math.round(L*100)||200)), n=Math.floor(len/e)+(L>2?1:0), y0=(w-(r-1)*e)/2;
   let s=`<rect width="200" height="${w}" fill="var(--line)"/><rect width="${len}" height="${w}" fill="var(--soil)"/>`;
   for(let i=0;i<r;i++)for(let j=0;j<n;j++){
-    const x=e/2+j*e,y=y0+i*e;
+    const x=e/4+(i%2)*e/2+j*e,y=y0+i*e;
     s+=[0,72,144,216,288].map(a=>`<circle cx="${x}" cy="${y-2.6}" r="2.4" fill="var(--flower)" transform="rotate(${a} ${x} ${y})"/>`).join('')+`<circle cx="${x}" cy="${y}" r="1.7" fill="#fff3c4"/>`;
   }
   $('plan').setAttribute('viewBox',`0 0 200 ${w}`);
   $('plan').innerHTML=s;
-  $('legende').textContent=(L>2?'Les 2 premiers mètres de la bande':'La bande')+`, vus de dessus : ${e} cm entre les plants et entre les rangs.`;
+  $('legende').textContent=(L>2?'Les 2 premiers mètres de la bande':'La bande')+`, vus de dessus : ${e} cm entre les plants et entre les lignes, en quinconce.`;
 }
 
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s){
