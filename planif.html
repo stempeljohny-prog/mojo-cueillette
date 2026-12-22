@@ -43,8 +43,15 @@ nav button[aria-current=page]{color:var(--accent);border-color:var(--accent)}
 .zone header{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
 .beds{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .map{display:grid;gap:16px}
-.mrow{display:flex;justify-content:space-between;gap:var(--g)}
-.mcol{flex:0 0 calc((100% - var(--n)*var(--g))*var(--w));display:grid;gap:12px;align-content:start}
+.mrow{display:flex;position:relative}
+.mcol{flex:0 0 calc((100% - var(--n)*var(--g))*var(--w));display:grid;gap:12px;align-content:start;margin-left:auto}
+.mcol:first-child{margin-left:0}
+.mcol.near{margin-left:calc((100% - var(--n)*var(--g))*var(--m))}
+.mk{position:absolute;transform:translate(-50%,-50%);border:0;background:none;padding:0;pointer-events:none;text-align:center;font-size:13px;font-weight:600;line-height:1.1;color:var(--ink)}
+.mk svg{display:block;width:100%;height:auto;overflow:visible}
+.edit .mz{pointer-events:none;opacity:.45}
+.edit .mk{pointer-events:auto;touch-action:none;cursor:grab;outline:2px dashed var(--soft);outline-offset:4px;border-radius:4px}
+.edit .mk.on{outline:3px solid var(--accent)}
 .mz{display:block;width:100%;border:0;background:none;padding:0;text-align:left;border-radius:8px}
 .mz:hover strong,.mz:focus-visible strong{text-decoration:underline}
 .mz strong{display:block;font-size:15px;line-height:1.15;margin-bottom:4px;color:var(--accent)}
@@ -114,7 +121,13 @@ dialog form{display:grid;gap:14px}
     <button class="btn" id="back">← Vue d’ensemble</button><label>Zone<select id="fz"></select></label>
     <label>Repérer une culture<input id="fc" list="cropnames" autocomplete="off" placeholder="Toutes"></label>
   </div>
+  <div class="panel" id="mpanel" hidden>
+    <p class="note" style="margin-bottom:10px">Ajoute un repère, puis fais-le glisser à sa place.</p>
+    <div class="chips"><span class="chips" id="madd"></span><button class="btn go" id="mdone">Terminé</button></div>
+    <div class="bar" id="msel" style="margin:14px 0 0"><label>Nom<input id="mname" autocomplete="off"></label><button class="btn" id="mless" aria-label="Plus petit">−</button><button class="btn" id="mmore" aria-label="Plus grand">+</button><button class="btn del" id="mdel">Supprimer</button></div>
+  </div>
   <div id="plan"></div>
+  <button class="btn" id="medit" style="margin-top:12px">Ajouter ou déplacer chalet, ateliers, mares</button>
 </section>
 <section id="v-semis" hidden>
   <div class="bar" style="margin-top:16px"><div class="chips" id="chips"></div><button class="btn" id="copy">Copier pour Sheets</button></div>
@@ -167,10 +180,10 @@ const byName=(a,b)=>String(a.name).localeCompare(String(b.name),'fr',{numeric:tr
 const ORD=['','1re','2e','3e'], TABS={plan:'Plan',semis:'Semis',cultures:'Cultures',ferme:'Ferme'};
 const COLORS=['#f0a3b5','#f6c667','#b9a3e3','#f39a7b','#9fc9e8','#e7a1d6','#a9d08e','#f3e08a','#8fd0c0','#d9b48f'];
 const LS={get:k=>{try{return localStorage.getItem('planif-'+k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem('planif-'+k,v)}catch{}}};
-const S={zones:{},beds:{},crops:{},plantings:{},settings:{}}, live=new Set();
+const S={zones:{},beds:{},crops:{},plantings:{},settings:{},marks:{}}, live=new Set();
 // base/planifs : la planif importée de Sheets, d'un bloc. Les autres collections la complètent, document par document ;
 // {del:true} y cache un élément importé puis supprimé.
-const raw={}; let base={};
+const raw={}, ALL=Object.keys(S).length+1; let base={};
 function merge(k){S[k]=Object.fromEntries(Object.entries({...base[k],...raw[k]}).filter(([,d])=>!d.del).map(([i,d])=>[i,{...d,id:i}]))}
 let db=null, now=new Date(), tab=TABS[LS.get('tab')]?LS.get('tab'):'plan', succ=Number(LS.get('succ')??1)%3, cur=null, seenYears='';
 // Dès septembre, on prépare la saison suivante
@@ -201,7 +214,7 @@ const week=d=>{const t=new Date(d.getFullYear(),d.getMonth(),d.getDate());t.setD
 /* ---- Enregistrement ---- */
 let queue=Promise.resolve(), timer;
 function toast(msg,undo){const t=$('toast'),b=t.lastElementChild;t.firstElementChild.textContent=msg;b.hidden=!undo;b.onclick=()=>{t.hidden=true;undo()};t.hidden=false;clearTimeout(timer);timer=setTimeout(()=>t.hidden=true,undo?9000:4500)}
-const ready=()=>db&&live.size===6;
+const ready=()=>db&&live.size===ALL;
 // ops : [[chemin, données ou null pour supprimer]]
 function save(ops){
   if(!ready()){toast('Pas encore connecté : rien n’est enregistré.');render();return Promise.resolve(false)}
@@ -224,6 +237,7 @@ async function remove(items,msg){ // items : [[collection, objet]]
 let dirty=false, frame=0, sure=null; // sure : [id, texte] de la suppression à confirmer
 function render(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw()})}
 function draw(){
+  if(drag)return;
   const a=document.activeElement;
   // Ne pas reconstruire un champ en cours de saisie
   if(a&&a.matches('input:not([type=checkbox]),select')&&a.closest('#crops,#zones')){dirty=true;return}
@@ -238,10 +252,14 @@ function draw(){
 }
 function drawPlan(){
   const zs=zonesS(), h=location.hash.slice(1), zoom=h.startsWith('zone-')&&S.zones[h.slice(5)]?h.slice(5):'';
+  const ed=marking&&!zoom;
+  $('medit').hidden=!!zoom||ed||!zs.length;
+  $('mpanel').hidden=!ed; const sel=S.marks[mark]; $('msel').hidden=!sel;
+  if(sel&&document.activeElement!==$('mname'))$('mname').value=sel.name;
   $('planbar').hidden=!zs.length; $('back').hidden=!zoom;
   $('fz').innerHTML='<option value="">Toute la ferme</option>'+zs.map(z=>`<option value="${esc(z.id)}">${esc(z.name)}</option>`).join('');
   $('fz').value=zoom;
-  if(!zs.length){$('plan').innerHTML=live.size===6?`<div class="panel" style="margin-top:16px"><h2>Commence par tes zones</h2><p style="margin-bottom:14px">Donne un nom à chaque zone, puis le nombre, la longueur et la largeur de ses bandes. Le plan se dessine tout seul.</p><button class="btn go" data-tab="ferme">Créer ma première zone</button></div>`:'';return}
+  if(!zs.length){$('plan').innerHTML=live.size===ALL?`<div class="panel" style="margin-top:16px"><h2>Commence par tes zones</h2><p style="margin-bottom:14px">Donne un nom à chaque zone, puis le nombre, la longueur et la largeur de ses bandes. Le plan se dessine tout seul.</p><button class="btn go" data-tab="ferme">Créer ma première zone</button></div>`:'';return}
   const q=$('fc').value.trim().toLowerCase();
   if(!zoom)return drawMap(zs,q);
   const max=Math.max(1,...bedsOf(zoom).map(b=>b.length));
@@ -254,6 +272,45 @@ function drawPlan(){
         return `<div class="succ"><i>${ORD[s]}</i><div class="track"><div class="soil" style="width:${Math.max(30,b.length/max*100)}%">${l.map(p=>{const c=S.crops[p.crop];return `<button class="seg ${q&&!c?.name.toLowerCase().includes(q)?'dim':''}" data-p="${esc(p.id)}" style="width:${p.m/ref*100}%;background:${esc(c?.color||'#ccc')}" title="${esc(c?.name)}, ${fmt(p.m,2)} m, ${fmt(plants(p))} plants">${esc(c?.name||'?')} ${fmt(p.m,2)} m</button>`}).join('')}${free>0?`<button class="free" data-b="${esc(b.id)}" data-s="${s}" aria-label="Ajouter une culture, bande ${esc(b.num)}, ${ORD[s]} succession, ${fmt(free,2)} m libres">${l.length?'+':`+ ${fmt(free,2)} m`}</button>`:''}</div></div></div>`}).join('');
       return `<div class="bed"><div><b>N° ${esc(b.num)}</b><span class="note">${fmt(b.length,2)} × ${fmt(b.width/100,2)} m</span>${over?'<span class="over"> Trop plein</span>':''}</div><div>${lines}</div></div>`}).join('')||'<p class="note">Aucune bande dans cette zone.</p>'}</div></div>`}).join('');
 }
+/* ---- Repères : chalet, ateliers, mares ---- */
+// Position en % de la rangée du plan, largeur en % du plan : le dessin suit la taille de l'écran
+const MARKS={
+  chalet:{n:'Chalet',w:14,s:`<svg viewBox="0 0 120 88"><path d="M18 40h84v44H18z" fill="#b98455"/><path d="M60 14 102 40v44H60z" fill="#a37046"/><path d="M18 51h84M18 62h84M18 73h84" stroke="#8a5c38" stroke-width="1.5"/><path d="M84 8h10v24H84z" fill="#8d8478"/><path d="M60 4 8 42l5 6 47-33 47 33 5-6z" fill="#5a3d2b"/><path d="M60 15 22 42h76z" fill="#c9966a"/><path d="M50 56h20v28H50z" fill="#4c6b52"/><circle cx="66" cy="71" r="1.6" fill="#f6c667"/><path d="M25 54h17v15H25zM78 54h17v15H78z" fill="#fbe7a6" stroke="#5a3d2b" stroke-width="2.5"/><path d="M33.5 54v15M86.5 54v15" stroke="#5a3d2b" stroke-width="2"/><path d="M23 70h21v5H23zM76 70h21v5H76z" fill="#5a3d2b"/><path d="M25 70q3-5 6 0 3-5 6 0 3-5 6 0M78 70q3-5 6 0 3-5 6 0 3-5 6 0" fill="#f0a3b5"/><path d="M10 84h100v3H10z" fill="#7d9a6a"/></svg>`},
+  atelier:{n:'Atelier',w:10,s:`<svg viewBox="0 0 120 76"><path d="M12 28h96v44H12z" fill="#8a9aa0"/><path d="M24 28v44M36 28v44M84 28v44M96 28v44" stroke="#738389" stroke-width="1.5"/><path d="M4 28 18 8h84l14 20z" fill="#a4503f"/><path d="M30 8 24 28M60 8v20M90 8l6 20" stroke="#8b3f31" stroke-width="2"/><path d="M40 36h40v36H40z" fill="#6b4e3a"/><path d="M60 36v36M40 36l20 36M80 36 60 72" stroke="#cdb8a4" stroke-width="2"/><path d="M6 72h108v3H6z" fill="#7d9a6a"/></svg>`},
+  mare:{n:'Mare',w:10,s:`<svg viewBox="0 0 120 70"><path d="M14 40C8 22 34 10 58 14s52 2 54 22-22 30-50 30S20 60 14 40z" fill="#8fae7c"/><path d="M20 40c-4-14 18-22 38-19s46 1 47 16-20 24-43 24-38-6-42-21z" fill="#5f9fb5"/><path d="M34 34q10-4 20 0M62 50q12-4 24 0M70 30q8-3 15 0" stroke="#b9dde6" stroke-width="2" fill="none"/><path d="M42 48a8 4 0 1 1 7 3l-5-4z" fill="#4f7f55"/><path d="M80 41a7 3.500 0 1 1 6 3l-4-3z" fill="#4f7f55"/><circle cx="47" cy="45" r="2.500" fill="#f0a3b5"/><path d="M98 48V18M104 46V24M92 52V26" stroke="#4f7f55" stroke-width="2"/><path d="M98 12v9M104 18v9M92 20v9" stroke="#7a5236" stroke-width="4" stroke-linecap="round"/></svg>`},
+  arbre:{n:'Arbre',w:7,s:`<svg viewBox="0 0 80 90"><path d="M35 50h10l3 36H32z" fill="#7a5236"/><circle cx="26" cy="40" r="20" fill="#5e8a55"/><circle cx="54" cy="40" r="20" fill="#517a4a"/><circle cx="40" cy="24" r="22" fill="#6f9c62"/><circle cx="34" cy="18" r="8" fill="#86b077"/></svg>`}};
+let marking=false, mark=null, drag=null;
+$('madd').innerHTML=Object.entries(MARKS).map(([k,m])=>`<button class="btn" data-mk="${k}">+ ${m.n}</button>`).join('');
+const markHtml=m=>`<button class="mk ${m.id===mark?'on':''}" data-mark="${esc(m.id)}" ${marking?'':'tabindex="-1"'} style="left:${+m.x||0}%;top:${+m.y||0}%;width:${+m.w||8}%">${MARKS[m.type]?.s||''}${esc(m.name)}</button>`;
+const clamp=(v,a,b)=>Math.round(Math.min(b,Math.max(a,v))*10)/10;
+function setMark(ch){const m={...S.marks[mark],...ch};S.marks[mark]=m;draw();return save([put('marks',m)])}
+$('medit').onclick=$('mdone').onclick=()=>{marking=!marking;mark=null;draw();if(marking)scrollTo(0,0)};
+$('mname').onchange=()=>{const v=$('mname').value.trim();if(v&&S.marks[mark])setMark({name:v})};
+$('mless').onclick=()=>setMark({w:clamp(S.marks[mark].w-1.5,4,40)});
+$('mmore').onclick=()=>setMark({w:clamp(S.marks[mark].w+1.5,4,40)});
+$('mdel').onclick=()=>{const m=S.marks[mark];mark=null;draw();remove([['marks',m]],`${m.name} retiré du plan.`)};
+$('plan').addEventListener('pointerdown',ev=>{
+  const e=ev.target.closest('.edit .mk'); if(!e)return; ev.preventDefault();
+  mark=e.dataset.mark; document.querySelectorAll('.mk').forEach(k=>k.classList.toggle('on',k===e));
+  const b=e.getBoundingClientRect(); drag={e,moved:false,dx:ev.clientX-b.left-b.width/2,dy:ev.clientY-b.top-b.height/2,x:ev.clientX,y:ev.clientY}; e.setPointerCapture(ev.pointerId);
+});
+$('plan').addEventListener('pointermove',ev=>{
+  if(!drag||!drag.moved&&Math.hypot(ev.clientX-drag.x,ev.clientY-drag.y)<4)return; drag.moved=true;
+  const b=drag.e.parentElement.getBoundingClientRect(); drag.e.style.left=(ev.clientX-drag.dx-b.left)/b.width*100+'%'; drag.e.style.top=(ev.clientY-drag.dy-b.top)/b.height*100+'%';
+});
+const drop=ev=>{
+  if(!drag)return; const d=drag; drag=null; if(!d.moved||ev.type==='pointercancel')return draw();
+  // Rattacher le repère à la rangée la plus proche
+  const x=ev.clientX-d.dx,y=ev.clientY-d.dy, far=b=>Math.max(b.top-y,y-b.bottom,0);
+  const row=[...document.querySelectorAll('.mrow')].sort((a,b)=>far(a.getBoundingClientRect())-far(b.getBoundingClientRect()))[0], b=row.getBoundingClientRect();
+  setMark({row:Number(row.dataset.r),x:clamp((x-b.left)/b.width*100,0,100),y:clamp((y-b.top)/b.height*100,-15,115)});
+};
+$('plan').addEventListener('pointerup',drop); $('plan').addEventListener('pointercancel',drop);
+$('plan').addEventListener('keydown',ev=>{
+  const e=ev.target.closest('.edit .mk'),k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-2],ArrowDown:[0,2]}[ev.key]; if(!e||!k)return; ev.preventDefault();
+  mark=e.dataset.mark;const m=S.marks[mark];setMark({x:clamp(m.x+k[0],0,100),y:clamp(m.y+k[1],-15,115)});document.querySelector('.mk.on')?.focus();
+});
+
 // Une 3e ligne n'apparaît que si une ancienne culture s'y trouve encore
 const succOf=b=>onLine(b,3).length?[1,2,3]:[1,2];
 // Toute la ferme à l'échelle : des rangées de colonnes de zones, placées comme sur la feuille
@@ -261,13 +318,13 @@ function drawMap(zs,q){
   const rows={};
   for(const z of zs){const r=z.row||99,c=z.col||z.o||1;((rows[r]??={})[c]??=[]).push(z)}
   const len=c=>Math.max(8,...c.flatMap(z=>bedsOf(z.id).map(b=>b.length)));
-  const R=Object.keys(rows).map(Number).sort((a,b)=>a-b).map(r=>Object.keys(rows[r]).map(Number).sort((a,b)=>a-b).map(c=>rows[r][c]));
+  const keys=Object.keys(rows).map(Number).sort((a,b)=>a-b), R=keys.map(r=>Object.keys(rows[r]).map(Number).sort((a,b)=>a-b).map(c=>rows[r][c]));
   const total=Math.max(...R.map(r=>r.reduce((t,c)=>t+len(c),0))), gaps=Math.max(...R.map(r=>r.length))-1;
   // Hauteur des bandes calculée pour que tout tienne sur un écran
   const high=c=>c.reduce((t,z)=>t+bedsOf(z.id).reduce((n,b)=>n+succOf(b.id).length,0),0);
   const lines=R.reduce((t,r)=>t+Math.max(1,...r.map(high)),0), pad=R.reduce((t,r)=>t+Math.max(...r.map(c=>c.reduce((n,z)=>n+34+3*bedsOf(z.id).length,0))),0);
   const h=Math.max(7,Math.min(20,Math.floor((innerHeight-230-pad)/lines)));
-  $('plan').innerHTML=`<div class="map" style="--h:${h}px;--n:${gaps};--g:${innerWidth<600?8:20}px">${R.map(r=>`<div class="mrow">${r.map(c=>`<div class="mcol" style="--w:${len(c)/total}">${c.map(z=>`<button class="mz" data-zoom="${esc(z.id)}" aria-label="Ouvrir ${esc(z.name)}"><strong>${esc(z.name)}</strong>${bedsOf(z.id).map(b=>`<span class="mb" style="width:${b.length/len(c)*100}%">${succOf(b.id).map(s=>{const l=onLine(b.id,s),ref=Math.max(b.length,used(l));return `<span class="ms">${l.map(p=>{const k=S.crops[p.crop];return `<i class="${q&&!k?.name.toLowerCase().includes(q)?'dim':''}" style="width:${p.m/ref*100}%;background:${esc(k?.color||'#ccc')}" title="N° ${esc(b.num)} : ${esc(k?.name)}, ${fmt(p.m,2)} m">${h>=11?esc(k?.name||''):''}</i>`}).join('')}</span>`}).join('')}</span>`).join('')}</button>`).join('')}</div>`).join('')}</div>`).join('')}</div><p class="note" style="margin-top:12px">Clique sur une zone pour l’ouvrir et la modifier. Dans chaque bande : 1re succession en haut, 2e en bas.</p>`;
+  $('plan').innerHTML=`<div class="map ${marking?'edit':''}" style="--m:${1/total};--h:${h}px;--n:${gaps};--g:${innerWidth<600?8:20}px">${R.map((r,i)=>`<div class="mrow" data-r="${keys[i]}">${r.map(c=>`<div class="mcol ${c[0].near?'near':''}" style="--w:${len(c)/total}">${c.map(z=>`<button class="mz" data-zoom="${esc(z.id)}" aria-label="Ouvrir ${esc(z.name)}"><strong>${esc(z.name)}</strong>${bedsOf(z.id).map(b=>`<span class="mb" style="width:${b.length/len(c)*100}%">${succOf(b.id).map(s=>{const l=onLine(b.id,s),ref=Math.max(b.length,used(l));return `<span class="ms">${l.map(p=>{const k=S.crops[p.crop];return `<i class="${q&&!k?.name.toLowerCase().includes(q)?'dim':''}" style="width:${p.m/ref*100}%;background:${esc(k?.color||'#ccc')}" title="N° ${esc(b.num)} : ${esc(k?.name)}, ${fmt(p.m,2)} m">${h>=11?esc(k?.name||''):''}</i>`}).join('')}</span>`}).join('')}</span>`).join('')}</button>`).join('')}</div>`).join('')}${list('marks').filter(m=>keys.includes(m.row)?m.row===keys[i]:!i).map(markHtml).join('')}</div>`).join('')}</div><p class="note" style="margin-top:12px">Clique sur une zone pour l’ouvrir et la modifier. Dans chaque bande : 1re succession en haut, 2e en bas.</p>`;
 }
 function jobs(){
   const g={};
@@ -309,6 +366,7 @@ function drawFerme(){
   const open=new Set([...document.querySelectorAll('#zones details[open]')].map(d=>d.dataset.z));
   $('zones').innerHTML=zonesS().map(z=>{const bs=bedsOf(z.id);return `<div class="panel"><div class="zhead" data-k="zones" data-id="${esc(z.id)}"><label class="f">Zone<input data-f="name" value="${esc(z.name)}"></label><button class="btn del" data-del>Supprimer</button></div>
    <div class="two" data-k="zones" data-id="${esc(z.id)}" style="margin-top:8px"><label class="f">Rangée sur le plan<input data-f="row" inputmode="numeric" placeholder="en bas" value="${z.row||''}"></label><label class="f">Colonne<input data-f="col" inputmode="numeric" placeholder="à la suite" value="${z.col||''}"></label></div>
+   <label style="display:flex;align-items:center;gap:10px;min-height:44px" data-k="zones" data-id="${esc(z.id)}"><input type="checkbox" data-f="near" ${z.near?'checked':''}>À 1 m de la zone de gauche</label>
    <details data-z="${esc(z.id)}" ${open.has(z.id)?'open':''}><summary>${bs.length} bande${bs.length>1?'s':''} : voir et modifier</summary>${bs.map(b=>`<div class="brow" data-k="beds" data-id="${esc(b.id)}"><label class="f">Bande n°<input data-f="num" value="${esc(b.num)}"></label><label class="f">Longueur (m)<input data-f="length" inputmode="decimal" value="${esc(String(b.length).replace('.',','))}"></label><label class="f">Largeur<select data-f="width"><option value="100" ${b.width===100?'selected':''}>1 m</option><option value="120" ${b.width===120?'selected':''}>1,20 m</option></select></label><button class="btn del" data-del aria-label="Supprimer la bande ${esc(b.num)}">✕</button></div>`).join('')}
    <button class="btn" data-addbed="${esc(z.id)}" style="margin-top:12px">Ajouter une bande</button></details></div>`}).join('');
   document.querySelectorAll('#zones [data-del]').forEach(markSure);
@@ -361,6 +419,7 @@ $('pf').onsubmit=async ev=>{
 document.addEventListener('click',async ev=>{
   const t=ev.target.closest('button'); if(!t)return; const d=t.dataset;
   if(d.tab){tab=d.tab;sure=null;LS.set('tab',tab);t.blur();draw();scrollTo(0,0)}
+  else if(d.mk){if(!ready())return toast('Pas encore connecté.');const n=list('marks').filter(m=>m.type===d.mk).length,k=MARKS[d.mk];mark=fresh('marks');S.marks[mark]={id:mark,type:d.mk,name:k.n+(n?' '+(n+1):''),row:Number(document.querySelector('.mrow')?.dataset.r)||1,x:42+n*7%30,y:88,w:k.w};setMark({})}
   else if(d.zoom)go(d.zoom);
   else if(d.p&&S.plantings[d.p])openDlg(S.plantings[d.p]);
   else if(d.b)openDlg(null,d.b,Number(d.s));
@@ -381,9 +440,9 @@ document.addEventListener('change',ev=>{
   if(t.dataset.job!==undefined){const j=shown[t.dataset.job],on=t.checked;save(j.ps.map(p=>put('plantings',p,{sown:on})));return}
   const r=t.closest('[data-id]'),f=t.dataset.f; if(!r||!f)return;
   const o=S[r.dataset.k][r.dataset.id]; if(!o)return;
-  let v=t.value.trim();
+  let v=f==='near'?t.checked:t.value.trim();
   if(['spacing','length','width','pep','row','col'].includes(f)){v=num(v);if(f==='row'||f==='col')v=Math.floor(v);if(!v&&!['pep','row','col'].includes(f)){toast('Indique un nombre plus grand que 0.');t.value=String(o[f]).replace('.',',');return}}
-  else if(!v){t.value=o[f];return toast('Ce champ ne peut pas être vide.')}
+  else if(!v&&f!=='near'){t.value=o[f];return toast('Ce champ ne peut pas être vide.')}
   if(f==='name'&&r.dataset.k==='crops'){const x=findCrop(v);if(x&&x.id!==o.id){t.value=o.name;return toast('Cette culture existe déjà.')}}
   // L'objet local suit tout de suite, pour que deux champs modifiés d'affilée ne s'écrasent pas
   S[r.dataset.k][o.id]={...o,[f]:v}; if(f==='spacing'||f==='mode')delete S[r.dataset.k][o.id].check; save([put(r.dataset.k,S[r.dataset.k][o.id])]);
@@ -424,7 +483,7 @@ const status=m=>{$('status').textContent=m||'';$('status').hidden=!m};
     const docs=Object.fromEntries(q.docs.map(d=>[d.id,d.data()]));
     if(k==='base'){base=docs.planifs||{};Object.keys(S).forEach(merge)}else{raw[k]=docs;merge(k)}
     if(!q.metadata.fromCache)live.add(k);
-    if(live.size===6){clearTimeout(slow);status('')}
+    if(live.size===ALL){clearTimeout(slow);status('')}
     render();
   },lost);
 })();
