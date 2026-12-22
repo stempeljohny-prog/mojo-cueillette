@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planif de la ferme</title>
+<meta name="claude:search" content="Planning de culture d'une ferme florale. On y règle les zones, les bandes et les cultures, on place des mètres de culture sur chaque bande pour trois successions par an, et la page calcule les plants et la liste des semis à faire avec un taux de marge. Plan coloré des bandes, utilisable sur ordinateur et téléphone.">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f7f5ef,#18211c);--surface:light-dark(#fffefa,#222d26);--line:light-dark(#d3d6c8,#3d4b41);
+  --ink:light-dark(#293d32,#edf0e6);--soft:light-dark(#5a665a,#adb9ac);
+  --accent:light-dark(#456c52,#9cc4a6);--on:light-dark(#fff,#18211c);--bad:light-dark(#a03d30,#f0a090);
+  --soil:light-dark(#e6ddce,#33291f);--soilink:light-dark(#6b4e3a,#cdb8a4)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 'DM Sans',system-ui,sans-serif;overflow-x:clip}
+main,.top{max-width:1240px;margin:auto;padding:0 16px}
+main{padding-bottom:96px}
+.top{display:flex;align-items:center;gap:12px;padding-top:18px}
+h1{font:400 32px/1.05 'DM Serif Display',Georgia,serif;flex:1}
+h2{font:400 26px/1.1 'DM Serif Display',Georgia,serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input,select{height:44px;width:100%;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);padding:0 12px;font-size:16px}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent);flex:none}
+.btn{min-height:44px;padding:0 16px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);font-weight:500}
+.btn.go{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+.btn.del{color:var(--bad)}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);margin-bottom:20px}
+nav div{max-width:1240px;margin:auto;padding:8px 16px 0;display:flex}
+nav button{flex:1;min-height:48px;border:0;border-bottom:3px solid var(--line);background:none;font-weight:600;color:var(--soft)}
+nav button[aria-current=page]{color:var(--accent);border-color:var(--accent)}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:20px}
+.bar label,.f{display:block;font-weight:600;font-size:14px}
+.bar label>:is(input,select),.f>:is(input,select){margin-top:4px;font-weight:400}
+.note{color:var(--soft);font-size:14px}
+#status{background:var(--soil);color:var(--soilink);padding:10px 16px;text-align:center}
+.zone{margin-bottom:36px}
+.zone header{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
+.beds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:20px 32px}
+.bed{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px}
+.bed b{display:block;font-size:17px}
+.over{color:var(--bad);font-weight:600}
+.succ{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+.succ>i{font-style:normal;font-size:13px;color:var(--soft);width:22px;flex:none}
+.soil{flex:none;display:flex;height:38px;background:var(--soil);border-radius:8px;overflow:hidden}
+.track{flex:1;display:flex}
+.soil button{border:0;height:100%;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;font-size:14px;flex:none}
+.soil .seg{color:#26251f;font-weight:600;border-right:2px solid var(--bg)}
+.soil .seg.dim{opacity:.2}
+.soil .free{flex:1;background:none;color:var(--soilink);text-align:center}
+.soil .seg:last-child{border-right:0}
+.soil button:focus-visible{outline-offset:-3px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.job{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:4px 14px;padding:14px 0;border-top:1.5px solid var(--line);align-items:center}
+.job.done{opacity:.6}
+.job strong{font-size:18px}
+.job .n{font:400 30px/1 'DM Serif Display',Georgia,serif;color:var(--accent);text-align:right}
+.job .n small{display:block;font:14px/1.3 'DM Sans',sans-serif;color:var(--soft)}
+.job .note{grid-column:2/-1}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;vertical-align:-1px}
+.crop{display:grid;grid-template-columns:44px minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;padding:12px 0;border-top:1.5px solid var(--line)}
+input[type=color]{padding:4px}
+.panel{background:var(--surface);border-radius:18px;padding:18px;margin-bottom:20px}
+.panel h2{margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;align-items:end}
+.panel .grid input,.panel .grid select{background:var(--bg)}
+.brow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;align-items:end;margin-top:8px}
+.panel .brow :is(input,select){background:var(--bg)}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--accent)}
+.zhead{display:flex;gap:8px;align-items:end}.zhead label{flex:1}
+dialog{border:0;border-radius:20px;background:var(--bg);color:var(--ink);padding:20px;width:min(480px,calc(100vw - 24px));margin:auto;max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:#0008}
+dialog form{display:grid;gap:14px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#sum{background:var(--accent);color:var(--on);border-radius:14px;padding:12px 16px;font-weight:600}
+#err{color:var(--bad);font-weight:600}
+.acts{display:flex;gap:8px}.acts .go{flex:1}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;display:flex;gap:16px;align-items:center;width:max-content;max-width:calc(100vw - 24px)}
+#toast button{border:0;background:none;font-weight:600;text-decoration:underline;min-height:32px}
+[hidden]{display:none!important}
+@media(max-width:600px){
+  .bed{grid-template-columns:minmax(0,1fr)}.bed>div:first-child{display:flex;gap:8px;align-items:baseline}
+  .soil{height:44px}.bar label{flex:1 1 40%}
+  .crop{display:flex;flex-wrap:wrap}.crop>input{flex:0 0 44px}.crop>:nth-child(2){flex:1 1 calc(100% - 54px)}.crop>:nth-child(n+3):not(button){flex:1 1 calc(50% - 5px)}
+  .acts{flex-wrap:wrap}.acts .btn{flex:1}.acts .go{order:-1;flex:1 1 100%}
+}
+</style>
+</head>
+<body>
+<div class="top"><h1>Planif de la ferme</h1><select id="year" aria-label="Année" style="width:auto"></select></div>
+<nav><div id="tabs"></div></nav>
+<p id="status" role="status">Chargement du plan…</p>
+<main>
+<section id="v-plan">
+  <div class="bar" id="planbar" style="margin-top:16px">
+    <label>Zone<select id="fz"></select></label>
+    <label>Repérer une culture<input id="fc" list="cropnames" autocomplete="off" placeholder="Toutes"></label>
+  </div>
+  <div id="plan"></div>
+</section>
+<section id="v-semis" hidden>
+  <div class="bar" style="margin-top:16px"><div class="chips" id="chips"></div><button class="btn" id="copy">Copier pour Sheets</button></div>
+  <p id="semtot" style="font-weight:600;margin-bottom:12px"></p>
+  <div id="semis"></div>
+</section>
+<section id="v-cultures" hidden>
+  <div class="panel" style="margin-top:16px"><h2>Ajouter une culture</h2>
+    <form class="grid" id="newcrop"><label class="f">Nom<input id="ncn" required autocomplete="off"></label>
+    <label class="f">Écartement (cm)<input id="nce" inputmode="decimal" list="ecarts" value="23" autocomplete="off"></label>
+    <button class="btn go">Ajouter</button></form></div>
+  <div id="crops"></div>
+</section>
+<section id="v-ferme" hidden>
+  <div class="panel" style="margin-top:16px"><h2>Marge et pertes</h2>
+    <label class="f" style="max-width:220px">Taux global (%)<input id="taux" inputmode="decimal" autocomplete="off"></label>
+    <p class="note" style="margin-top:8px">Ajouté à tous les plants : pour 100 plants en place avec 15 %, il faut en semer 115.</p></div>
+  <div class="panel"><h2>Ajouter une zone</h2>
+    <form class="grid" id="newzone"><label class="f">Nom de la zone<input id="nzn" required autocomplete="off"></label>
+    <label class="f">Nombre de bandes<input id="nzc" inputmode="numeric" value="10" autocomplete="off"></label>
+    <label class="f">Longueur (m)<input id="nzl" inputmode="decimal" value="20" autocomplete="off"></label>
+    <label class="f">Largeur<select id="nzw"><option value="100">1 m</option><option value="120">1,20 m</option></select></label>
+    <button class="btn go">Créer la zone</button></form></div>
+  <div id="zones"></div>
+</section>
+</main>
+<datalist id="cropnames"></datalist>
+<datalist id="ecarts"><option>15<option>23<option>30<option>46</datalist>
+<dialog id="dlg" aria-labelledby="dt"><form id="pf" novalidate>
+  <h2 id="dt"></h2>
+  <label class="f">Culture<input id="pc" list="cropnames" autocomplete="off" placeholder="Zinnia"></label>
+  <div class="two"><label class="f">Longueur (m)<input id="pm" inputmode="decimal" autocomplete="off"></label>
+    <label class="f">Écartement (cm)<input id="pe" inputmode="decimal" list="ecarts" autocomplete="off"></label></div>
+  <button type="button" class="btn" id="rest"></button>
+  <div class="two"><label class="f">Succession<select id="ps"><option value="1">1re</option><option value="2">2e</option><option value="3">3e</option></select></label>
+    <label class="f">Lignes<input id="pr" inputmode="numeric" autocomplete="off"></label></div>
+  <label class="f">Date de plantation (facultatif)<input id="pd" type="date"></label>
+  <p id="sum" aria-live="polite"></p><p class="note" id="info"></p><p id="err" role="alert"></p>
+  <div class="acts"><button type="button" class="btn del" id="pdel">Supprimer</button><button type="button" class="btn" id="pcancel">Annuler</button><button class="btn go">Enregistrer</button></div>
+</form></dialog>
+<div id="toast" role="status" hidden><span></span><button hidden>Annuler</button></div>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=v=>{const n=Number(String(v).trim().replace(',','.'));return n>0&&isFinite(n)?n:0};
+const fmt=(n,d=0)=>Number(n||0).toLocaleString('fr-FR',{maximumFractionDigits:d});
+const byName=(a,b)=>String(a.name).localeCompare(String(b.name),'fr',{numeric:true});
+const ORD=['','1re','2e','3e'], TABS={plan:'Plan',semis:'Semis',cultures:'Cultures',ferme:'Ferme'};
+const COLORS=['#f0a3b5','#f6c667','#b9a3e3','#f39a7b','#9fc9e8','#e7a1d6','#a9d08e','#f3e08a','#8fd0c0','#d9b48f'];
+const LS={get:k=>{try{return localStorage.getItem('planif-'+k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem('planif-'+k,v)}catch{}}};
+const S={zones:{},beds:{},crops:{},plantings:{},settings:{}}, live=new Set();
+let db=null, now=new Date(), tab=TABS[LS.get('tab')]?LS.get('tab'):'plan', succ=Number(LS.get('succ')??1), cur=null, seenYears='';
+// Dès septembre, on prépare la saison suivante
+let year=Number(LS.get('year'))||now.getFullYear()+(now.getMonth()>=8?1:0);
+
+/* ---- Calculs ---- */
+const list=k=>Object.values(S[k]);
+const taux=()=>S.settings.main?.taux??15;
+// Lignes par défaut : au moins 12 cm de bord de chaque côté (23 cm : 4 lignes sur 1 m, 5 sur 1,20 m)
+const autoRows=(w,e)=>Math.max(1,Math.floor((w-24)/e+1e-9)+1);
+const perRow=(m,e)=>Math.floor(Math.round(m*100)/e+1e-9);
+const ecart=c=>num(c?.spacing)||23;
+const plants=p=>{const b=S.beds[p.bed],e=ecart(S.crops[p.crop]);return b?(p.rows||autoRows(b.width,e))*perRow(p.m,e):0};
+const aSemer=n=>Math.ceil(n*(100+taux())/100-1e-9);
+const onLine=(bed,s,but)=>list('plantings').filter(p=>p.year===year&&p.bed===bed&&p.succ===s&&p.id!==but).sort((a,b)=>(a.o||0)-(b.o||0));
+const used=l=>l.reduce((t,p)=>t+p.m,0);
+const round=n=>Math.round(n*100)/100;
+const bedsOf=z=>list('beds').filter(b=>b.zone===z).sort((a,b)=>String(a.num).localeCompare(String(b.num),'fr',{numeric:true}));
+const zonesS=()=>list('zones').sort((a,b)=>(a.o||0)-(b.o||0));
+const cropsS=()=>list('crops').sort(byName);
+const findCrop=n=>list('crops').find(c=>c.name.trim().toLowerCase()===n.trim().toLowerCase());
+const date=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const jour=d=>d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
+const week=d=>{const t=new Date(d.getFullYear(),d.getMonth(),d.getDate());t.setDate(t.getDate()+3-(t.getDay()+6)%7);const j=new Date(t.getFullYear(),0,4);return 1+Math.round(((t-j)/864e5-3+(j.getDay()+6)%7)/7)};
+
+/* ---- Enregistrement ---- */
+let queue=Promise.resolve(), timer;
+function toast(msg,undo){const t=$('toast'),b=t.lastElementChild;t.firstElementChild.textContent=msg;b.hidden=!undo;b.onclick=()=>{t.hidden=true;undo()};t.hidden=false;clearTimeout(timer);timer=setTimeout(()=>t.hidden=true,undo?9000:4500)}
+const ready=()=>db&&live.size===5;
+// ops : [[chemin, données ou null pour supprimer]]
+function save(ops){
+  if(!ready()){toast('Pas encore connecté : rien n’est enregistré.');render();return Promise.resolve(false)}
+  const run=async()=>{try{for(const[p,d]of ops){
+      const go=()=>d?db.doc(p).set(d):db.doc(p).delete();
+      try{await go()}catch(e){if(e?.code!=='unavailable'&&e?.code!=='resource_exhausted')throw e;await new Promise(r=>setTimeout(r,1500+Math.random()*1000));await go()}
+    }return true}
+    catch(e){toast(e?.code==='quota_exceeded'?'Plus de place pour enregistrer.':'L’enregistrement a échoué. Vérifie ta connexion et recommence.');render();return false}};
+  return queue=queue.then(run);
+}
+const body=o=>{const{id,...d}=o;return d};
+const put=(k,o,ch)=>[`${k}/${o.id}`,{...body(o),...ch}];
+const fresh=k=>db.collection(k).doc().id;
+async function remove(items,msg){ // items : [[collection, objet]]
+  const back=items.map(([k,o])=>put(k,o)).reverse();
+  if(await save(items.map(([k,o])=>[`${k}/${o.id}`,null])))toast(msg,()=>save(back));
+}
+
+/* ---- Affichage ---- */
+let dirty=false, frame=0, sure=null; // sure : [id, texte] de la suppression à confirmer
+function render(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw()})}
+function draw(){
+  const a=document.activeElement;
+  // Ne pas reconstruire un champ en cours de saisie
+  if(a&&a.matches('input:not([type=checkbox]),select')&&a.closest('#crops,#zones')){dirty=true;return}
+  dirty=false;
+  const ys=[...new Set([now.getFullYear()-1,now.getFullYear(),now.getFullYear()+1,year,...list('plantings').map(p=>p.year)])].filter(Boolean).sort();
+  if(seenYears!==ys.join()){seenYears=ys.join();$('year').innerHTML=ys.map(y=>`<option>${esc(y)}</option>`).join('')}
+  $('year').value=year;
+  $('tabs').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-tab="${k}" ${k===tab?'aria-current="page"':''}>${v}</button>`).join('');
+  for(const k in TABS)$('v-'+k).hidden=k!==tab;
+  $('cropnames').innerHTML=cropsS().map(c=>`<option value="${esc(c.name)}">`).join('');
+  ({plan:drawPlan,semis:drawSemis,cultures:drawCrops,ferme:drawFerme})[tab]();
+}
+function drawPlan(){
+  const zs=zonesS(), keep=$('fz').value||LS.get('zone')||'';
+  $('planbar').hidden=!zs.length;
+  $('fz').innerHTML='<option value="">Toutes</option>'+zs.map(z=>`<option value="${esc(z.id)}">${esc(z.name)}</option>`).join('');
+  $('fz').value=S.zones[keep]?keep:'';
+  if(!zs.length){$('plan').innerHTML=live.size===5?`<div class="panel" style="margin-top:16px"><h2>Commence par tes zones</h2><p style="margin-bottom:14px">Donne un nom à chaque zone, puis le nombre, la longueur et la largeur de ses bandes. Le plan se dessine tout seul.</p><button class="btn go" data-tab="ferme">Créer ma première zone</button></div>`:'';return}
+  const q=$('fc').value.trim().toLowerCase(), max=Math.max(1,...list('beds').map(b=>b.length));
+  $('plan').innerHTML=zs.filter(z=>!$('fz').value||z.id===$('fz').value).map(z=>{
+    const bs=bedsOf(z.id);
+    return `<div class="zone"><header><h2>${esc(z.name)}</h2><span class="note">${bs.length} bande${bs.length>1?'s':''}, ${fmt(bs.reduce((t,b)=>t+b.length,0),1)} m</span></header><div class="beds">${bs.map(b=>{
+      let over=false;
+      const lines=[1,2,3].map(s=>{
+        const l=onLine(b.id,s), u=round(used(l)), free=round(b.length-u), ref=Math.max(b.length,u); if(free<0)over=true;
+        return `<div class="succ"><i>${ORD[s]}</i><div class="track"><div class="soil" style="width:${Math.max(30,b.length/max*100)}%">${l.map(p=>{const c=S.crops[p.crop];return `<button class="seg ${q&&!c?.name.toLowerCase().includes(q)?'dim':''}" data-p="${esc(p.id)}" style="width:${p.m/ref*100}%;background:${esc(c?.color||'#ccc')}" title="${esc(c?.name)}, ${fmt(p.m,2)} m, ${fmt(plants(p))} plants">${esc(c?.name||'?')} ${fmt(p.m,2)} m</button>`}).join('')}${free>0?`<button class="free" data-b="${esc(b.id)}" data-s="${s}" aria-label="Ajouter une culture, bande ${esc(b.num)}, ${ORD[s]} succession, ${fmt(free,2)} m libres">${l.length?'+':`+ ${fmt(free,2)} m`}</button>`:''}</div></div></div>`}).join('');
+      return `<div class="bed"><div><b>N° ${esc(b.num)}</b><span class="note">${fmt(b.length,2)} × ${fmt(b.width/100,2)} m</span>${over?'<span class="over"> Trop plein</span>':''}</div><div>${lines}</div></div>`}).join('')||'<p class="note">Aucune bande dans cette zone.</p>'}</div></div>`}).join('');
+}
+function jobs(){
+  const g={};
+  for(const p of list('plantings')){
+    if(p.year!==year||succ&&p.succ!==succ||!S.beds[p.bed]||!S.crops[p.crop])continue;
+    const k=[p.succ,p.crop,p.date||''].join('|');(g[k]??={succ:p.succ,crop:S.crops[p.crop],date:p.date||'',ps:[]}).ps.push(p);
+  }
+  return Object.values(g).map(j=>{
+    j.n=j.ps.reduce((t,p)=>t+plants(p),0); j.sow=aSemer(j.n); j.m=round(used(j.ps)); j.done=j.ps.every(p=>p.sown);
+    if(j.date&&j.crop.pep){j.when=date(j.date);j.when.setDate(j.when.getDate()-7*j.crop.pep)}
+    j.where=j.ps.map(p=>({z:S.zones[S.beds[p.bed].zone]?.name||'',b:S.beds[p.bed].num,m:p.m})).sort((a,b)=>a.z.localeCompare(b.z,'fr')||String(a.b).localeCompare(String(b.b),'fr',{numeric:true}));
+    return j}).sort((a,b)=>a.done-b.done||a.succ-b.succ||(a.when||8e15)-(b.when||8e15)||byName(a.crop,b.crop));
+}
+const whenTxt=j=>j.when?`À semer semaine ${week(j.when)} (${jour(j.when)}), plantation le ${jour(date(j.date))}`:j.date?`Plantation le ${jour(date(j.date))}`:'';
+let shown=[];
+function drawSemis(){
+  $('chips').innerHTML=[1,2,3,0].map(s=>`<button class="btn" data-succ="${s}" aria-pressed="${s===succ}">${s?ORD[s]+' succession':'Toute l’année'}</button>`).join('');
+  shown=jobs(); $('copy').hidden=!shown.length;
+  const left=shown.filter(j=>!j.done);
+  $('semtot').textContent=shown.length?`${left.length} semis à faire, ${fmt(left.reduce((t,j)=>t+j.sow,0))} plants à semer (${fmt(taux(),1)} % de marge et pertes compris)`:'';
+  $('semis').innerHTML=shown.map((j,i)=>`<div class="job ${j.done?'done':''}"><input type="checkbox" id="j${i}" data-job="${i}" ${j.done?'checked':''} aria-label="${esc(j.crop.name)} semé"><label for="j${i}"><strong><span class="dot" style="background:${esc(j.crop.color)}"></span>${esc(j.crop.name)}</strong>${succ?'':` <span class="note">${ORD[j.succ]} succession</span>`}</label><div class="n">${fmt(j.sow)}<small>à semer</small></div><p class="note">${fmt(j.n)} plants en place, ${fmt(j.m,2)} m tous les ${fmt(ecart(j.crop),1)} cm. ${esc(j.where.map(w=>`${w.z} n° ${w.b} (${fmt(w.m,2)} m)`).join(', '))}.${whenTxt(j)?'<br>'+whenTxt(j)+'.':''}</p></div>`).join('')||`<p>Aucune culture placée ${succ?'sur la '+ORD[succ]+' succession':''} pour ${year}. Place des cultures dans le plan et la liste des semis se remplit ici.</p>`;
+}
+function drawCrops(){
+  $('crops').innerHTML=cropsS().map(c=>`<div class="crop" data-k="crops" data-id="${esc(c.id)}"><input type="color" data-f="color" value="${esc(c.color)}" aria-label="Couleur de ${esc(c.name)}">
+   <label class="f">Culture<input data-f="name" value="${esc(c.name)}"></label><label class="f">Écartement (cm)<input data-f="spacing" inputmode="decimal" list="ecarts" value="${esc(fmt(c.spacing,1))}"></label>
+   <label class="f">Pépinière (sem.)<input data-f="pep" inputmode="decimal" placeholder="–" value="${c.pep?esc(fmt(c.pep,1)):''}"></label><button class="btn del" data-del>Supprimer</button></div>`).join('')
+   +'<p class="note" style="margin-top:12px">Les semaines de pépinière servent à calculer la date de semis à partir de la date de plantation.</p>';
+}
+function markSure(b){
+  const r=b.closest('[data-id]');
+  if(sure?.[0]===r.dataset.id)b.textContent=sure[1];else b.textContent=r.dataset.k==='zones'?'Supprimer':'✕';
+}
+function drawFerme(){
+  if(document.activeElement!==$('taux'))$('taux').value=fmt(taux(),1);
+  const open=new Set([...document.querySelectorAll('#zones details[open]')].map(d=>d.dataset.z));
+  $('zones').innerHTML=zonesS().map(z=>{const bs=bedsOf(z.id);return `<div class="panel"><div class="zhead" data-k="zones" data-id="${esc(z.id)}"><label class="f">Zone<input data-f="name" value="${esc(z.name)}"></label><button class="btn del" data-del>Supprimer</button></div>
+   <details data-z="${esc(z.id)}" ${open.has(z.id)?'open':''}><summary>${bs.length} bande${bs.length>1?'s':''} : voir et modifier</summary>${bs.map(b=>`<div class="brow" data-k="beds" data-id="${esc(b.id)}"><label class="f">Bande n°<input data-f="num" value="${esc(b.num)}"></label><label class="f">Longueur (m)<input data-f="length" inputmode="decimal" value="${esc(String(b.length).replace('.',','))}"></label><label class="f">Largeur<select data-f="width"><option value="100" ${b.width===100?'selected':''}>1 m</option><option value="120" ${b.width===120?'selected':''}>1,20 m</option></select></label><button class="btn del" data-del aria-label="Supprimer la bande ${esc(b.num)}">✕</button></div>`).join('')}
+   <button class="btn" data-addbed="${esc(z.id)}" style="margin-top:12px">Ajouter une bande</button></details></div>`}).join('');
+  document.querySelectorAll('#zones [data-del]').forEach(markSure);
+}
+
+/* ---- Fiche d'une culture sur une bande ---- */
+function openDlg(p,bed,s){
+  if(!ready())return toast('Pas encore connecté, réessaie dans un instant.');
+  const c=p&&S.crops[p.crop]; cur={id:p?.id,bed:bed||p.bed};
+  const b=S.beds[cur.bed];
+  $('dt').textContent=`${S.zones[b.zone]?.name||''}, bande n° ${b.num}`;
+  $('ps').value=p?.succ||s; $('pc').value=c?.name||''; $('pe').value=c?String(c.spacing).replace('.',','):'23';
+  $('pm').value=p?String(p.m).replace('.',','):''; $('pr').value=p?.rows||''; $('pd').value=p?.date||'';
+  $('pdel').hidden=!p; $('err').textContent=''; $('dlg').showModal(); live2();
+}
+const freeNow=()=>round(S.beds[cur.bed].length-used(onLine(cur.bed,Number($('ps').value),cur.id)));
+function live2(){
+  const b=S.beds[cur?.bed]; if(!b)return;
+  const e=num($('pe').value), m=num($('pm').value), auto=e?autoRows(b.width,e):0, r=Math.floor(num($('pr').value))||auto, f=freeNow();
+  $('pr').placeholder=auto?`${auto} (auto)`:'';
+  $('rest').textContent=f>0?`Mettre toute la longueur libre (${fmt(f,2)} m)`:'Plus de place sur cette succession'; $('rest').disabled=f<=0;
+  const n=e&&m?r*perRow(m,e):0;
+  $('sum').textContent=n?`${r} ligne${r>1?'s':''} × ${fmt(perRow(m,e))} = ${fmt(n)} plants, ${fmt(aSemer(n))} à semer`:'Choisis une culture et une longueur';
+  const name=$('pc').value.trim(), c=name&&findCrop(name), k=c?list('plantings').filter(p=>p.crop===c.id&&p.id!==cur.id).length:0;
+  $('info').textContent=name&&!c?`« ${name} » sera ajoutée à tes cultures.`:c&&e&&e!==ecart(c)&&k?`L’écartement de ${c.name} changera aussi sur ses ${k} autres emplacements.`:'';
+}
+$('pc').addEventListener('input',()=>{const c=findCrop($('pc').value);if(c)$('pe').value=String(c.spacing).replace('.',',')});
+$('pf').addEventListener('input',()=>{$('err').textContent='';live2()});
+$('rest').onclick=()=>{$('pm').value=String(freeNow()).replace('.',',');$('err').textContent='';live2()};
+$('pcancel').onclick=()=>$('dlg').close();
+$('pdel').onclick=()=>{const p=S.plantings[cur.id];$('dlg').close();if(p)remove([['plantings',p]],'Culture retirée de la bande.')};
+let busy=false;
+$('pf').onsubmit=async ev=>{
+  ev.preventDefault(); if(busy)return;
+  const name=$('pc').value.trim(), m=round(num($('pm').value)), e=num($('pe').value), s=Number($('ps').value), f=freeNow(), old=S.plantings[cur.id];
+  const bad=!name?'Indique une culture.':!m?'Indique une longueur en mètres.':!e?'Indique un écartement en cm.':m>f&&!(old&&old.succ===s&&m<=old.m)?`Il ne reste que ${fmt(Math.max(0,f),2)} m sur cette succession.`:'';
+  if(bad){$('err').textContent=bad;return}
+  let c=findCrop(name); const ops=[];
+  if(!c){c={id:fresh('crops'),name,spacing:e,color:COLORS[list('crops').length%COLORS.length]};ops.push(put('crops',c))}
+  else if(e!==ecart(c))ops.push(put('crops',c,{spacing:e}));
+  const p={...(old||{id:fresh('plantings'),o:Date.now(),year}),bed:cur.bed,succ:s,crop:c.id,m};
+  const r=Math.floor(num($('pr').value)); if(r)p.rows=r;else delete p.rows;
+  if($('pd').value)p.date=$('pd').value;else delete p.date;
+  ops.push(put('plantings',p));
+  busy=true; const ok=await save(ops); busy=false;
+  if(ok)$('dlg').close();else $('err').textContent='Pas enregistré. Vérifie ta connexion et recommence.';
+};
+
+/* ---- Actions ---- */
+document.addEventListener('click',async ev=>{
+  const t=ev.target.closest('button'); if(!t)return; const d=t.dataset;
+  if(d.tab){tab=d.tab;sure=null;LS.set('tab',tab);t.blur();draw();scrollTo(0,0)}
+  else if(d.p&&S.plantings[d.p])openDlg(S.plantings[d.p]);
+  else if(d.b)openDlg(null,d.b,Number(d.s));
+  else if(d.succ!==undefined){succ=Number(d.succ);LS.set('succ',succ);draw()}
+  else if(d.addbed){const bs=bedsOf(d.addbed),l=bs.at(-1),n=Math.max(0,...bs.map(b=>parseInt(b.num)||0))+1;if(ready())save([[`beds/${fresh('beds')}`,{zone:d.addbed,num:String(n),length:l?.length||20,width:l?.width||100}]]);else toast('Pas encore connecté.')}
+  else if('del'in d){
+    const r=t.closest('[data-id]'),k=r.dataset.k,o=S[k][r.dataset.id]; if(!o)return;
+    if(k==='crops'){const n=list('plantings').filter(p=>p.crop===o.id).length;if(n)return toast(`${o.name} est encore sur ${n} emplacement${n>1?'s':''} (toutes années). Retire-la d’abord du plan.`);return remove([[k,o]],`${o.name} supprimée.`)}
+    const beds=k==='zones'?bedsOf(o.id):[o], ps=list('plantings').filter(p=>beds.some(b=>b.id===p.bed));
+    if((k==='zones'||ps.length)&&sure?.[0]!==o.id){sure=[o.id,ps.length?`Confirmer (${ps.length} culture${ps.length>1?'s':''} dessus)`:'Confirmer'];document.querySelectorAll('#zones [data-del]').forEach(markSure);return}
+    sure=null;
+    remove([...ps.map(p=>['plantings',p]),...beds.map(b=>['beds',b]),...(k==='zones'?[[k,o]]:[])],k==='zones'?`Zone ${o.name} supprimée.`:`Bande ${o.num} supprimée.`);
+  }
+});
+document.addEventListener('change',ev=>{
+  const t=ev.target;
+  if(t.dataset.job!==undefined){const j=shown[t.dataset.job],on=t.checked;save(j.ps.map(p=>put('plantings',p,{sown:on})));return}
+  const r=t.closest('[data-id]'),f=t.dataset.f; if(!r||!f)return;
+  const o=S[r.dataset.k][r.dataset.id]; if(!o)return;
+  let v=t.value.trim();
+  if(['spacing','length','width','pep'].includes(f)){v=num(v);if(!v&&f!=='pep'){toast('Indique un nombre plus grand que 0.');t.value=String(o[f]).replace('.',',');return}}
+  else if(!v){t.value=o[f];return toast('Ce champ ne peut pas être vide.')}
+  if(f==='name'&&r.dataset.k==='crops'){const x=findCrop(v);if(x&&x.id!==o.id){t.value=o.name;return toast('Cette culture existe déjà.')}}
+  // L'objet local suit tout de suite, pour que deux champs modifiés d'affilée ne s'écrasent pas
+  S[r.dataset.k][o.id]={...o,[f]:v}; save([put(r.dataset.k,S[r.dataset.k][o.id])]);
+});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty)render()},300));
+$('year').onchange=()=>{year=Number($('year').value);LS.set('year',year);draw()};
+$('fz').onchange=()=>{LS.set('zone',$('fz').value);draw()};
+$('fc').oninput=drawPlan;
+$('taux').onchange=()=>{const v=Number($('taux').value.trim().replace(',','.'));if(!(v>=0&&v<=500)||$('taux').value.trim()===''){toast('Indique un taux entre 0 et 500 %.');$('taux').value=fmt(taux(),1);return}save([['settings/main',{...body(S.settings.main||{}),taux:v}]])};
+$('newcrop').onsubmit=async ev=>{ev.preventDefault();const name=$('ncn').value.trim(),e=num($('nce').value);if(!name||!e)return toast('Indique un nom et un écartement.');if(findCrop(name))return toast('Cette culture existe déjà.');if(!ready())return toast('Pas encore connecté.');
+  if(await save([[`crops/${fresh('crops')}`,{name,spacing:e,color:COLORS[list('crops').length%COLORS.length]}]])){$('ncn').value='';$('ncn').focus()}};
+$('newzone').onsubmit=async ev=>{ev.preventDefault();const b=ev.submitter,name=$('nzn').value.trim(),n=Math.floor(num($('nzc').value)),l=num($('nzl').value);
+  if(!name||!l||n>200)return toast(n>200?'200 bandes au maximum par zone.':'Indique un nom et une longueur.');if(!ready())return toast('Pas encore connecté.');
+  const z=fresh('zones'),w=Number($('nzw').value);b.disabled=true;b.textContent='Création…';
+  const ok=await save([[`zones/${z}`,{name,o:Date.now()}],...Array.from({length:n},(_,i)=>[`beds/${fresh('beds')}`,{zone:z,num:String(i+1),length:l,width:w}])]);
+  b.disabled=false;b.textContent='Créer la zone';if(ok){$('nzn').value='';$('nzn').focus();toast(`Zone ${name} créée avec ${n} bande${n>1?'s':''}.`)}};
+$('copy').onclick=async()=>{
+  const cell=v=>{v=String(v).replace(/[\t\r\n]+/g,' ');return /^[=+\-@]/.test(v)?"'"+v:v};
+  const rows=[['Succession','Culture','Écartement (cm)','Mètres','Plants en place','À semer','Date de semis','Date de plantation','Bandes','Semé'],...shown.map(j=>[j.succ,j.crop.name,fmt(ecart(j.crop),1),String(j.m).replace('.',','),j.n,j.sow,j.when?j.when.toLocaleDateString('fr-FR'):'',j.date?date(j.date).toLocaleDateString('fr-FR'):'',j.where.map(w=>`${w.z} n° ${w.b} (${fmt(w.m,2)} m)`).join(', '),j.done?'oui':''])];
+  try{await navigator.clipboard.writeText(rows.map(r=>r.map(cell).join('\t')).join('\n'));toast('Liste copiée. Colle-la dans une feuille Sheets.')}catch{toast('La copie a été refusée par le navigateur.')}};
+
+/* ---- Connexion ---- */
+const status=m=>{$('status').textContent=m||'';$('status').hidden=!m};
+(async()=>{
+  draw();
+  const slow=setTimeout(()=>status('Connexion lente : le plan peut être absent ou pas à jour.'),10000);
+  try{db=await window.claude?.use?.('db')}catch{}
+  if(!db){clearTimeout(slow);return status('Enregistrement indisponible ici. Ouvre la page depuis claude.ai, connecté à ton compte.')}
+  const lost=()=>{clearTimeout(slow);live.clear();status('Connexion perdue : recharge la page avant de modifier le plan.')};
+  for(const k of Object.keys(S))db.collection(k).onSnapshot(q=>{
+    S[k]=Object.fromEntries(q.docs.map(d=>[d.id,{...d.data(),id:d.id}]));
+    if(!q.metadata.fromCache)live.add(k);
+    if(live.size===5){clearTimeout(slow);status('')}
+    render();
+  },lost);
+})();
+}
+</script>
+</body>
+</html>
